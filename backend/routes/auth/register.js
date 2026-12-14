@@ -15,7 +15,6 @@ const FROM_ADDRESS = `"SnowMT Team" <no.reply.at.snow.mountain.tracker@gmail.com
 
 router.post("/", async (req, res) => {
   const { name, email, password, confirmPassword } = req.body;
-  console.log("📨 Register attempt:", req.body);
 
   if (!name || !email || !password || !confirmPassword) {
     return res.status(400).json({ message: "All fields are required" });
@@ -45,9 +44,6 @@ router.post("/", async (req, res) => {
     const backendBase = (process.env.BACKEND_BASE_URL || "http://localhost:3001").replace(/\/+$/, "");
     const verificationLink = `${backendBase}/auth/verify-token?token=${token}`;
 
-    console.log("✅ BACKEND_BASE_URL:", process.env.BACKEND_BASE_URL);
-    console.log("🔗 Final verification link:", verificationLink);
-
     await transporter.sendMail({
       from: FROM_ADDRESS,
       to: email,
@@ -63,7 +59,7 @@ router.post("/", async (req, res) => {
     res.status(201).json({ message: "Registration successful. Please check your email to verify." });
   } catch (err) {
     console.error("🔥 Registration error:", err);
-    res.status(500).json({ message: "Internal error", error: err.message });
+    res.status(500).json({ message: "Internal error" });
   }
 });
 

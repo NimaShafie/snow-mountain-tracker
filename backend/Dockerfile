@@ -1,19 +1,20 @@
-# Use official Node.js image
-FROM node:18-alpine
+# Use official Node.js image (Node 22 LTS; Node 18 is end-of-life), pinned by digest
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498
 
 # Set working directory
 WORKDIR /app
 
-# Copy dependency definitions
+# Install production dependencies reproducibly from the lockfile
 COPY package*.json ./
-
-# Install dependencies
-RUN npm install
+RUN npm ci --omit=dev
 
 # Copy the rest of the backend code
 COPY . .
 
-# Expose the port used by your Express server
+# Drop root privileges for the runtime
+USER node
+
+# Expose the port used by the Express server
 EXPOSE 5000
 
 # Start the backend server

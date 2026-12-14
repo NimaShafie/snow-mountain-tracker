@@ -11,7 +11,9 @@ const UpcomingBookings = () => {
     if (!user) return;
     const fetchBookings = async () => {
       try {
-        const res = await fetch(`/bookings/user/${user.user_id}`);
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_BASE}/booking/user/${user.user_id}`, {
+          credentials: "include"
+        });
         const data = await res.json();
         setBookings(data);
       } catch (err) {

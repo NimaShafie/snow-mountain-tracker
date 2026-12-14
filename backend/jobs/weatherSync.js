@@ -1,6 +1,5 @@
 const db = require('../models/database');
 const axios = require('axios');
-const haversine = require("haversine-distance");
 const roadClosureCache = require("../utils/roadClosureCache");
 
 const STALE_THRESHOLD_MS = 3 * 60 * 60 * 1000;
@@ -66,9 +65,8 @@ async function refreshSingleMountain(mountain) {
 
 async function refreshRoadClosures() {
   try {
-    const [mountains] = await db.query("SELECT name, latitude, longitude FROM mountains");
-
-    // 🔁 Inject mock closures in development mode if flag is set
+    // 🔁 Inject mock closures when the flag is set. Checked before any DB access
+    // so local dev / demos work without a database connection.
     if (process.env.USE_MOCK_CLOSURES === "true") {
       console.warn("⚠️ Using mock closures (USE_MOCK_CLOSURES=true)");
 
@@ -96,6 +94,8 @@ async function refreshRoadClosures() {
       roadClosureCache.setClosures(mockClosures);
       return;
     }
+
+    const [mountains] = await db.query("SELECT name, latitude, longitude FROM mountains");
 
     // 🛰️ Live Overpass fetch
     const closures = [];
@@ -143,14 +143,18 @@ async function refreshRoadClosures() {
   }
 }
 
-// Run now
-runOnce();
-refreshRoadClosures();
+const SYNC_INTERVAL_MS = 3 * 60 * 60 * 1000; // 3 hours
 
-// Re-run every 3 hours
-setInterval(() => {
+// Kick off the initial sync and schedule recurring runs. Call this explicitly
+// from the server entrypoint so that merely requiring this module has no side
+// effects (makes it safe to import in routes and tests).
+function start() {
   runOnce();
   refreshRoadClosures();
-}, 3 * 60 * 60 * 1000);
+  setInterval(() => {
+    runOnce();
+    refreshRoadClosures();
+  }, SYNC_INTERVAL_MS);
+}
 
-module.exports = { runOnce, refreshSingleMountain };
+module.exports = { runOnce, refreshSingleMountain, refreshRoadClosures, start };

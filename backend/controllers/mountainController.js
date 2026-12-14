@@ -1,12 +1,26 @@
 const db = require("../models/database");
-const NodeCache = require("node-cache");
 const axios = require("axios");
-const cache = new NodeCache({ stdTTL: 900 });
 
 const delay = (ms) => new Promise((res) => setTimeout(res, ms));
 const apiKey = process.env.VISUAL_CROSSING_WEATHER_API_KEY;
 
+const USE_MOCK_MOUNTAINS = process.env.USE_MOCK_MOUNTAINS === "true";
+
+// Static demo dataset so the UI (map markers, filters, booking) is fully
+// usable without a MySQL connection. Enabled via USE_MOCK_MOUNTAINS=true.
+const MOCK_MOUNTAINS = [
+  { id: 1, name: "Mammoth Mountain", latitude: 37.6308, longitude: -119.0326, temperature: 28, snowfallCurrent: 36, forecastSnow: true, forecastDays: 2, visibility: 8, rainLast24h: 0, chainsRequired: true, hasSnow: true, weather: "Snow", lastUpdated: new Date().toISOString() },
+  { id: 2, name: "Big Bear Mountain", latitude: 34.2364, longitude: -116.8893, temperature: 35, snowfallCurrent: 12, forecastSnow: true, forecastDays: 4, visibility: 10, rainLast24h: 0.1, chainsRequired: false, hasSnow: true, weather: "Partially cloudy", lastUpdated: new Date().toISOString() },
+  { id: 3, name: "Mt. Baldy", latitude: 34.2701, longitude: -117.6220, temperature: 41, snowfallCurrent: 0, forecastSnow: true, forecastDays: 6, visibility: 10, rainLast24h: 0, chainsRequired: false, hasSnow: false, weather: "Clear", lastUpdated: new Date().toISOString() },
+  { id: 4, name: "Breckenridge", latitude: 39.4817, longitude: -106.0384, temperature: 18, snowfallCurrent: 54, forecastSnow: true, forecastDays: 1, visibility: 5, rainLast24h: 0, chainsRequired: true, hasSnow: true, weather: "Snow", lastUpdated: new Date().toISOString() },
+  { id: 5, name: "Park City Mountain", latitude: 40.6514, longitude: -111.5070, temperature: 24, snowfallCurrent: 22, forecastSnow: false, forecastDays: 0, visibility: 9, rainLast24h: 0, chainsRequired: false, hasSnow: true, weather: "Overcast", lastUpdated: new Date().toISOString() },
+  { id: 6, name: "Heavenly Mountain", latitude: 38.9351, longitude: -119.9398, temperature: 46, snowfallCurrent: 0, forecastSnow: false, forecastDays: 0, visibility: 10, rainLast24h: 0, chainsRequired: false, hasSnow: false, weather: "Clear", lastUpdated: new Date().toISOString() }
+];
+
 exports.getMountains = async (req, res) => {
+  if (USE_MOCK_MOUNTAINS) {
+    return res.json(MOCK_MOUNTAINS);
+  }
   try {
     // First, check if mountain records exist in DB
     const [rows] = await db.query("SELECT * FROM mountains");

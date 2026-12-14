@@ -36,13 +36,16 @@ if (!isDev && process.env.MAIL_PROVIDER === "sendgrid") {
     }
   });
 } else if (!isDev && process.env.MAIL_PROVIDER === "ses") {
-  const AWS = require("aws-sdk");
-  transporter = nodemailer.createTransport({
-    SES: new AWS.SES({
+  const { SESv2Client, SendEmailCommand } = require("@aws-sdk/client-sesv2");
+  const sesClient = new SESv2Client({
+    region: process.env.AWS_REGION,
+    credentials: {
       accessKeyId: process.env.AWS_KEY,
-      secretAccessKey: process.env.AWS_SECRET,
-      region: process.env.AWS_REGION
-    })
+      secretAccessKey: process.env.AWS_SECRET
+    }
+  });
+  transporter = nodemailer.createTransport({
+    SES: { sesClient, SendEmailCommand }
   });
 }
 

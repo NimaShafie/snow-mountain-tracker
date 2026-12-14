@@ -40,7 +40,7 @@ const BookingSystem = ({ mountains = [], selectedMountain }) => {
 
     const checkAvailability = async () => {
       try {
-        const res = await axios.get("${process.env.NEXT_PUBLIC_API_BASE}/booking/availability", {
+        const res = await axios.get(`${process.env.NEXT_PUBLIC_API_BASE}/booking/availability`, {
           params: {
             lift_id: formData.mountain,
             reservation_date: selectedDate.format("YYYY-MM-DD")
@@ -76,8 +76,7 @@ const BookingSystem = ({ mountains = [], selectedMountain }) => {
     if (availability[slot] < formData.ticketCount) return toast.error("Not enough spots left.");
 
     try {
-      const response = await axios.post("/booking", {
-        user_id: user.user_id,
+      const response = await axios.post(`${process.env.NEXT_PUBLIC_API_BASE}/booking`, {
         lift_id: formData.mountain,
         reservation_date: selectedDate.format("YYYY-MM-DD"),
         slot,

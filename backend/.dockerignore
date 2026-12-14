@@ -1,3 +1,9 @@
 node_modules
+.git
+# Never bake secrets into image layers. Production secrets are provided at
+# runtime via docker-compose env_file, so no .env file belongs in the image.
 .env
+.env.*
 *.log
+Dockerfile
+.dockerignore

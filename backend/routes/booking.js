@@ -2,13 +2,14 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../models/database");
-const bookingController = require("../controllers/bookingController");
+const requireAuth = require("../middleware/auth");
 
 // POST /booking — create booking and prevent duplicates
-router.post("/", async (req, res) => {
-  const { user_id, lift_id, reservation_date, slot } = req.body;
+router.post("/", requireAuth, async (req, res) => {
+  const user_id = req.user.user_id; // derived from the verified token, never the client body
+  const { lift_id, reservation_date, slot } = req.body;
 
-  if (!user_id || !lift_id || !reservation_date || !slot) {
+  if (!lift_id || !reservation_date || !slot) {
     return res.status(400).json({ message: "Missing required booking fields." });
   }
 
@@ -25,7 +26,7 @@ router.post("/", async (req, res) => {
     }
 
     // Insert booking
-    const [result] = await db.query(
+    await db.query(
       `INSERT INTO bookings (user_id, lift_id, reservation_date, slot, created_at)
        VALUES (?, ?, ?, ?, NOW())`,
       [user_id, lift_id, reservation_date, slot]
@@ -75,8 +76,11 @@ router.get("/availability", async (req, res) => {
 });
 
 // GET /booking/user/:user_id
-router.get("/user/:user_id", async (req, res) => {
+router.get("/user/:user_id", requireAuth, async (req, res) => {
   const { user_id } = req.params;
+  if (String(user_id) !== String(req.user.user_id)) {
+    return res.status(403).json({ message: "Forbidden" });
+  }
   try {
     const [rows] = await db.query(
       `SELECT booking_id, reservation_date, slot, qr_code, lift_id
@@ -93,13 +97,17 @@ router.get("/user/:user_id", async (req, res) => {
 });
 
 // POST /booking/cancel/:booking_id
-router.post("/cancel/:booking_id", async (req, res) => {
+router.post("/cancel/:booking_id", requireAuth, async (req, res) => {
   const { booking_id } = req.params;
   try {
-    await db.query(
-      `UPDATE bookings SET canceled_at = NOW() WHERE booking_id = ?`,
-      [booking_id]
+    // Scope the cancel to the authenticated owner so users can't cancel others' bookings.
+    const [result] = await db.query(
+      `UPDATE bookings SET canceled_at = NOW() WHERE booking_id = ? AND user_id = ?`,
+      [booking_id, req.user.user_id]
     );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ message: "Booking not found." });
+    }
     res.json({ message: "Booking cancelled." });
   } catch (err) {
     console.error("Cancel failed:", err.message);

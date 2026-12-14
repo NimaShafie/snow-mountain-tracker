@@ -1,8 +1,10 @@
-# needs to get ignored
-.env.local
-
 node_modules
 .next
+# Exclude local secrets; .env.production is kept intentionally — it holds only
+# non-secret build config (NEXT_PUBLIC_API_BASE) and a placeholder token.
+.env
 .env.local
+.env*.local
 Dockerfile
+.dockerignore
 *.log

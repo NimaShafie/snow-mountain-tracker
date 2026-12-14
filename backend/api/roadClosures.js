@@ -12,7 +12,9 @@ exports.getRoadClosures = async (req, res) => {
     }
 
     if (!closures || closures.length === 0) {
-      return res.status(204).json([]);
+      // Return an empty array with 200 so clients can parse JSON uniformly
+      // (a 204 "No Content" has no body and would break res.json() on the client).
+      return res.status(200).json([]);
     }
 
     res.json(closures);

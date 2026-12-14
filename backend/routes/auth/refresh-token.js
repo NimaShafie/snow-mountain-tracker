@@ -14,9 +14,12 @@ router.post("/", (req, res) => {
       role: payload.role
     }, process.env.JWT_SECRET, { expiresIn: "15m" });
 
-    res.setHeader("Set-Cookie", `token=${accessToken}; Path=/; HttpOnly; Max-Age=900; SameSite=None`);
+    res.setHeader(
+      "Set-Cookie",
+      `token=${accessToken}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=900; Domain=${process.env.COOKIE_DOMAIN}`
+    );
     res.status(200).json({ message: "Refreshed" });
-  } catch (err) {
+  } catch {
     res.status(401).json({ message: "Invalid refresh token" });
   }
 });

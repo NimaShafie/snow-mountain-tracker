@@ -24,11 +24,11 @@ router.get("/", async (req, res) => {
     }
 
     const user = users[0];
-    console.log("✅ Found user:", user.id, user.email);
+    console.log("✅ Found user:", user.user_id, user.email);
 
     const [result] = await db.query(
-      "UPDATE users SET email_verified = TRUE, email_verification_token = NULL WHERE id = ?",
-      [user.id]
+      "UPDATE users SET email_verified = TRUE, email_verification_token = NULL WHERE user_id = ?",
+      [user.user_id]
     );
 
     console.log("✅ UPDATE result:", result);
@@ -39,7 +39,7 @@ router.get("/", async (req, res) => {
     }
 
     const payload = {
-      user_id: user.id,
+      user_id: user.user_id,
       email: user.email,
       role: user.role || 'user',
       email_verified: true,
@@ -52,8 +52,6 @@ router.get("/", async (req, res) => {
     const refreshToken = jwt.sign(payload, process.env.JWT_SECRET, {
       expiresIn: "7d",
     });
-
-    const isDev = process.env.NODE_ENV !== "production";
 
     const options = {
       httpOnly: true,
@@ -89,7 +87,7 @@ router.get("/", async (req, res) => {
       message: err.message,
       stack: err.stack,
     });
-    return res.status(500).json({ message: "Internal error", error: err.message });
+    return res.status(500).json({ message: "Internal error" });
   }
 });
 

@@ -1,15 +1,17 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../models/database');
+const requireAuth = require('../middleware/auth');
 
 const DATABASE_ENABLED = process.env.DATABASE_ENABLED === 'true';
 
 // Create a new reservation (booking)
-router.post('/', async (req, res) => {
+router.post('/', requireAuth, async (req, res) => {
   if (!DATABASE_ENABLED) {
     return res.status(503).json({ error: 'Database is currently disabled' });
   }
 
+  const user_id = req.user.user_id; // from the verified token, consistent with booking.js
   const { lift_id, reservation_date, slot_id, qr_code } = req.body;
 
   if (!lift_id || !reservation_date || !slot_id) {
@@ -18,12 +20,13 @@ router.post('/', async (req, res) => {
 
   try {
     const [result] = await db.query(
-      'INSERT INTO bookings (lift_id, reservation_date, slot_id, qr_code, status) VALUES (?, ?, ?, ?, ?)',
-      [lift_id, reservation_date, slot_id, qr_code || null, 'pending']
+      'INSERT INTO bookings (user_id, lift_id, reservation_date, slot_id, qr_code, status) VALUES (?, ?, ?, ?, ?, ?)',
+      [user_id, lift_id, reservation_date, slot_id, qr_code || null, 'pending']
     );
 
     res.json({
       booking_id: result.insertId,
+      user_id,
       lift_id,
       reservation_date,
       slot_id,
@@ -37,7 +40,7 @@ router.post('/', async (req, res) => {
 });
 
 // Get reservations (optionally by date)
-router.get('/', async (req, res) => {
+router.get('/', requireAuth, async (req, res) => {
   if (!DATABASE_ENABLED) {
     return res.status(503).json({ error: 'Database is currently disabled' });
   }

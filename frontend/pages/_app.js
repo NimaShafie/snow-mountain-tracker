@@ -9,6 +9,10 @@ import { AuthProvider } from "../context/AuthContext";
 import { NotificationProvider } from "../context/NotificationContext";
 import { ErrorBoundary } from 'react-error-boundary';
 import Script from 'next/script';
+import axios from 'axios';
+
+// Send the HttpOnly auth cookie with every API request (cookie-based JWT auth).
+axios.defaults.withCredentials = true;
 
 export default function MyApp({ Component, pageProps }) {
   return (
