@@ -16,7 +16,9 @@ import confetti from "canvas-confetti";
 const BookingSystem = ({ mountains = [], selectedMountain }) => {
   const { user } = useAuth();
 
-  const [selectedDate, setSelectedDate] = useState(dayjs());
+  // Start null so server and client render the same empty date field; pick "today"
+  // on the client after mount to avoid an SSR/hydration mismatch (React #418).
+  const [selectedDate, setSelectedDate] = useState(null);
   const [slot, setSlot] = useState("AM");
   const [formData, setFormData] = useState({ mountain: "", ticketCount: 1 });
   const [confirmation, setConfirmation] = useState(null);
@@ -25,6 +27,11 @@ const BookingSystem = ({ mountains = [], selectedMountain }) => {
   const selectedMountainObj = mountains.find(m =>
     (m.id || m.name) === (formData.mountain || selectedMountain?.id || selectedMountain?.name)
   );
+
+  useEffect(() => {
+    // Default to today, but only on the client (see selectedDate init above).
+    setSelectedDate(dayjs());
+  }, []);
 
   useEffect(() => {
     if (selectedMountain) {
