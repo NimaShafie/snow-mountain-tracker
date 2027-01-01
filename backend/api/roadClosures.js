@@ -2,22 +2,12 @@ const { getClosures } = require("../utils/roadClosureCache");
 
 exports.getRoadClosures = async (req, res) => {
   try {
-    let retries = 0;
-    let closures = getClosures();
+    const closures = getClosures();
 
-    while ((!closures || closures.length === 0) && retries < 10) {
-      await new Promise((resolve) => setTimeout(resolve, 1500)); // wait 1.5s
-      closures = getClosures();
-      retries++;
-    }
-
-    if (!closures || closures.length === 0) {
-      // Return an empty array with 200 so clients can parse JSON uniformly
-      // (a 204 "No Content" has no body and would break res.json() on the client).
-      return res.status(200).json([]);
-    }
-
-    res.json(closures);
+    // Answer immediately with whatever is cached. When nothing has been synced
+    // yet this is an empty array with status 200 (not 204) so clients can always
+    // res.json() uniformly — a 204 has no body and would break parsing.
+    res.status(200).json(Array.isArray(closures) ? closures : []);
   } catch (err) {
     console.error("❌ Failed to serve cached road closures:", err.message);
     res.status(500).json({ error: "Could not return road closures" });

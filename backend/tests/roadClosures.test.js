@@ -12,6 +12,21 @@ function makeApp() {
   return app;
 }
 
+test("GET /api/road-closures answers at once with [] when the cache is empty", async () => {
+  roadClosureCache.setClosures([]);
+
+  const start = Date.now();
+  const res = await request(makeApp()).get("/api/road-closures");
+  const elapsed = Date.now() - start;
+
+  assert.strictEqual(res.status, 200);
+  assert.ok(Array.isArray(res.body));
+  assert.strictEqual(res.body.length, 0);
+  // Regression guard: the old handler polled the cache for up to 15s. It must
+  // now respond immediately instead of blocking on an empty cache.
+  assert.ok(elapsed < 1000, `expected an immediate response, took ${elapsed}ms`);
+});
+
 test("GET /api/road-closures serves live cached closures with coordinates", async () => {
   roadClosureCache.setClosures([
     {

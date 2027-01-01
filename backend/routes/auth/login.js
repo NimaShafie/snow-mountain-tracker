@@ -30,9 +30,14 @@ router.post("/", async (req, res) => {
     const accessToken = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "15m" });
     const refreshToken = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "7d" });
 
+    // Omit Domain when COOKIE_DOMAIN is unset (e.g. local dev) — logout relies
+    // on the same attributes to clear these cookies.
+    const domain = process.env.COOKIE_DOMAIN;
+    const domainAttr = domain ? `; Domain=${domain}` : "";
+
     res.setHeader("Set-Cookie", [
-      `token=${accessToken}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=900; Domain=smtracker.shafie.org`,
-      `refreshToken=${refreshToken}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=604800; Domain=smtracker.shafie.org`
+      `token=${accessToken}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=900${domainAttr}`,
+      `refreshToken=${refreshToken}; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=604800${domainAttr}`
     ]);
 
     res.status(200).json({

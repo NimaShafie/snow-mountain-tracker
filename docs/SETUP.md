@@ -16,7 +16,6 @@ Snow Mountain Tracker relies on a few third-party providers. Create an account w
 | ------- | ------- | --- |
 | Mapbox | Interactive map | https://www.mapbox.com/ |
 | Visual Crossing | Weather & snowfall data | https://www.visualcrossing.com/weather-api/ |
-| IPInfo | Location detection | https://ipinfo.io/ |
 | MySQL | Bookings & accounts | https://www.mysql.com/ |
 
 ## Environment configuration
@@ -40,7 +39,6 @@ NEXT_PUBLIC_API_URL=http://localhost:5000
 
 ```
 PORT=5000
-IPINFO_TOKEN=ipinfo_token_here
 VISUAL_CROSSING_WEATHER_API_KEY=visual_crossing_weather_api_key_here
 NODE_ENV=development
 DATABASE_ENABLED=false
@@ -119,5 +117,4 @@ MySQL stores accounts and booking data. Set the connection details in `backend/.
 
 - **Visual Crossing (weather):** 1,000 requests/day
 - **Mapbox (map):** 50,000 loads
-- **IPInfo (location):** 50,000 lookups/month
 ```

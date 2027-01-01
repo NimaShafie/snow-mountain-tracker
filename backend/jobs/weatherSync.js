@@ -4,6 +4,13 @@ const roadClosureCache = require("../utils/roadClosureCache");
 
 const STALE_THRESHOLD_MS = 3 * 60 * 60 * 1000;
 
+// Per-request cap and a short pause between Overpass calls so we stay within
+// their fair-use limits and one slow/hanging request can't stall the whole run.
+const OVERPASS_TIMEOUT_MS = 25000;
+const OVERPASS_PAUSE_MS = 1000;
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const runOnce = async () => {
   try {
     const [mountains] = await db.query(
@@ -99,8 +106,10 @@ async function refreshRoadClosures() {
 
     // 🛰️ Live Overpass fetch
     const closures = [];
+    let anySucceeded = false;
 
-    for (const mtn of mountains) {
+    for (let i = 0; i < mountains.length; i++) {
+      const mtn = mountains[i];
       const lat = parseFloat(mtn.latitude);
       const lon = parseFloat(mtn.longitude);
       const radius = 16000;
@@ -115,25 +124,43 @@ async function refreshRoadClosures() {
         out center;
       `;
 
-      const res = await axios.post("https://overpass-api.de/api/interpreter", `data=${encodeURIComponent(query)}`, {
-        headers: { "Content-Type": "application/x-www-form-urlencoded" }
-      });
-
-      for (const el of res.data.elements || []) {
-        if (!el.center || !el.tags) continue;
-
-        closures.push({
-          id: `osm-${el.id}`,
-          location: el.tags.name || `near ${mtn.name}`,
-          lat: el.center.lat,
-          lon: el.center.lon,
-          status: el.tags.construction ? "Construction" : el.tags.disused ? "Disused" : "Closed",
-          details: el.tags.highway ? `Tagged as: ${el.tags.highway}` : "Unknown type",
-          source: `https://openstreetmap.org/way/${el.id}`
+      // Isolate each mountain: one failed/timed-out Overpass request must not
+      // discard the closures already gathered for the others.
+      try {
+        const res = await axios.post("https://overpass-api.de/api/interpreter", `data=${encodeURIComponent(query)}`, {
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          timeout: OVERPASS_TIMEOUT_MS
         });
+        anySucceeded = true;
 
-        console.log("📍 Creating closure marker:", el.tags.name || `near ${mtn.name}`, el.center.lat, el.center.lon);
+        for (const el of res.data.elements || []) {
+          if (!el.center || !el.tags) continue;
+
+          closures.push({
+            id: `osm-${el.id}`,
+            location: el.tags.name || `near ${mtn.name}`,
+            lat: el.center.lat,
+            lon: el.center.lon,
+            status: el.tags.construction ? "Construction" : el.tags.disused ? "Disused" : "Closed",
+            details: el.tags.highway ? `Tagged as: ${el.tags.highway}` : "Unknown type",
+            source: `https://openstreetmap.org/way/${el.id}`
+          });
+
+          console.log("📍 Creating closure marker:", el.tags.name || `near ${mtn.name}`, el.center.lat, el.center.lon);
+        }
+      } catch (err) {
+        console.error(`❌ Overpass request failed for ${mtn.name}:`, err.message);
       }
+
+      // Brief pause between requests (skip after the last one).
+      if (i < mountains.length - 1) await delay(OVERPASS_PAUSE_MS);
+    }
+
+    // If every request failed we have no fresh data — keep the last good cache
+    // rather than wiping it out with an empty list.
+    if (!anySucceeded) {
+      console.error("❌ All Overpass requests failed — keeping previous closures");
+      return;
     }
 
     roadClosureCache.setClosures(closures);

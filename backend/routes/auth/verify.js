@@ -74,7 +74,7 @@ router.get("/", async (req, res) => {
       message: err.message,
       stack: err.stack
     });
-    return res.status(500).json({ message: "Internal error", error: err.message });
+    return res.status(500).json({ message: "Internal error" });
   }
 });
 

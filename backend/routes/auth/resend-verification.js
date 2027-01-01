@@ -34,7 +34,7 @@ router.post("/", async (req, res) => {
 
   } catch (err) {
     console.error("Resend error:", err);
-    res.status(500).json({ message: "Resend error", error: err.message });
+    res.status(500).json({ message: "Resend error" });
   }
 });
 

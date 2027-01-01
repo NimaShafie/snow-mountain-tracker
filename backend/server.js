@@ -11,10 +11,8 @@ const cookieParser = require("cookie-parser");
 const logger = require('./utils/logger');
 const weatherSync = require('./jobs/weatherSync');
 
-const locationRoutes = require('./routes/location');
 const mountainsRoutes = require('./routes/mountains');
 const roadClosuresRoutes = require('./routes/roadClosures');
-const reservationsRoutes = require('./routes/reservations');
 const bookingRoutes = require('./routes/booking');
 const authRoutes = require('./routes/auth');
 
@@ -40,10 +38,8 @@ const authLimiter = rateLimit({
 });
 
 // Mount routes
-app.use('/api/location', locationRoutes);
 app.use('/api/mountains', mountainsRoutes);
 app.use('/api/road-closures', roadClosuresRoutes);
-app.use('/api/reservations', reservationsRoutes);
 app.use('/api/booking', bookingRoutes);
 app.use('/api/auth', authLimiter, authRoutes);
 
