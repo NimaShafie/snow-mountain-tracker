@@ -10,12 +10,17 @@ import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import { getTimeAgo } from "../utils/dateHelpers";
+
+const QUICKMAP_URL = "https://quickmap.dot.ca.gov/";
 
 // Map a closure status to an MUI Chip color so the dialog reads at a glance.
 const statusColor = (status) => {
   switch ((status || "").toLowerCase()) {
     case "closed":
       return "error";
+    case "chains required":
+      return "warning";
     case "delayed":
       return "warning";
     case "construction":
@@ -85,6 +90,12 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
 
   const visibleClosures = roadClosures.slice(currentIndex, currentIndex + 2);
 
+  // Newest feed timestamp across all records, for the "Updated …" line.
+  const latestUpdate = roadClosures.reduce((max, c) => {
+    const t = c.updatedAt ? new Date(c.updatedAt).getTime() : 0;
+    return t > max ? t : max;
+  }, 0);
+
   return (
     <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 2, mb: 2 }}>
       {/* Search Block */}
@@ -110,13 +121,13 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.5}>
           <Typography variant="subtitle1">🚧 Road Closures</Typography>
           <Typography variant="body2" color="text.secondary">
-            {loading ? "" : `${roadClosures.length} tagged`}
+            {loading ? "" : `${roadClosures.length} active`}
           </Typography>
         </Box>
 
         <Typography variant="caption" color="text.secondary" display="block" mb={1}>
-          Roads tagged closed, disused, or under construction in OpenStreetMap —
-          not live snow closures.
+          Full closures and chain controls near Mammoth, Big Bear, Mt. Baldy and
+          Heavenly (California only). Check QuickMap before you travel.
         </Typography>
 
         {loading ? (
@@ -150,13 +161,20 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
                   "&:hover": { backgroundColor: "rgba(0, 0, 0, 0.04)" }
                 }}
               >
-                <WarningAmberIcon color="warning" sx={{ mr: 1 }} />
+                <WarningAmberIcon
+                  color={alert.type === "chain-control" ? "warning" : "error"}
+                  sx={{ mr: 1 }}
+                />
                 <Typography variant="body2" sx={{ fontWeight: "bold", flex: 1 }}>
                   {alert.location}
                 </Typography>
-                <Typography variant="body2" color="error" sx={{ fontWeight: 500, mr: 1 }}>
-                  {alert.status}
-                </Typography>
+                <Chip
+                  label={alert.status}
+                  color={statusColor(alert.status)}
+                  size="small"
+                  variant="outlined"
+                  sx={{ mr: 1 }}
+                />
                 <ChevronRightIcon fontSize="small" color="action" />
               </Box>
             ))}
@@ -171,15 +189,15 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
         )}
 
         <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-          Data ©{" "}
+          {latestUpdate > 0 ? `Updated ${getTimeAgo(latestUpdate)} · ` : ""}Source:{" "}
           <Link
-            href="https://www.openstreetmap.org/copyright"
+            href={QUICKMAP_URL}
             target="_blank"
             rel="noopener noreferrer"
             color="inherit"
             underline="always"
           >
-            OpenStreetMap contributors
+            Caltrans QuickMap
           </Link>
         </Typography>
       </Paper>
@@ -205,16 +223,41 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
               </IconButton>
             </DialogTitle>
             <DialogContent dividers>
-              <Box sx={{ mb: 2 }}>
+              <Box sx={{ mb: 2, display: "flex", gap: 1, flexWrap: "wrap" }}>
                 <Chip
                   label={selectedClosure.status}
                   color={statusColor(selectedClosure.status)}
                   size="small"
                 />
+                {selectedClosure.type && (
+                  <Chip
+                    label={selectedClosure.type === "chain-control" ? "Chain control" : "Full closure"}
+                    size="small"
+                    variant="outlined"
+                  />
+                )}
+                {selectedClosure.route && (
+                  <Chip label={selectedClosure.route} size="small" variant="outlined" />
+                )}
               </Box>
 
-              <Typography variant="body2" sx={{ mb: 2 }}>
+              <Typography variant="body2" sx={{ mb: 1 }}>
                 {selectedClosure.details || "No additional details available."}
+              </Typography>
+
+              {selectedClosure.mountain && (
+                <Typography variant="caption" color="text.secondary" display="block">
+                  Nearest mountain: {selectedClosure.mountain}
+                </Typography>
+              )}
+              {selectedClosure.updatedAt && (
+                <Typography variant="caption" color="text.secondary" display="block">
+                  Updated {getTimeAgo(selectedClosure.updatedAt)}
+                </Typography>
+              )}
+
+              <Typography variant="body2" color="error" sx={{ mt: 1.5, fontWeight: 600 }}>
+                Check QuickMap before you travel.
               </Typography>
 
               {(selectedClosure.lat != null && selectedClosure.lon != null) && (
@@ -247,7 +290,7 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
                   rel="noopener noreferrer"
                   startIcon={<OpenInNewIcon />}
                 >
-                  Source
+                  QuickMap
                 </Button>
               )}
               <Button onClick={() => setSelectedClosure(null)}>Close</Button>

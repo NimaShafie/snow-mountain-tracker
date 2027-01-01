@@ -2,8 +2,19 @@ import React, { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { getTimeAgo } from "../utils/dateHelpers";
+import escapeHtml from "../utils/escapeHtml";
 
 const baseUrl = process.env.NEXT_PUBLIC_API_BASE || "";
+
+// Mountains Caltrans actually has road-closure data for. For any other mountain
+// we say coverage is unavailable rather than implying the roads are open.
+const CALTRANS_COVERED = new Set([
+  "Mammoth Mountain",
+  "Big Bear Mountain",
+  "Mt. Baldy",
+  "Heavenly Mountain",
+]);
+const QUICKMAP_URL = "https://quickmap.dot.ca.gov/";
 
 const Map = ({ center, filters, onMountainHover, onMountainSelect, lockedMountain }) => {
   const mapContainer = useRef(null);
@@ -133,6 +144,9 @@ const Map = ({ center, filters, onMountainHover, onMountainSelect, lockedMountai
           🌧️ Rain (24h): ${mountain.rainLast24h || 0}"<br/>
           🌫️ Visibility: ${mountain.visibility} mi<br/>
           🚗 Chains: ${mountain.chainsRequired ? "Yes" : "No"}<br/>
+          ${CALTRANS_COVERED.has(mountain.name)
+            ? `🚧 Road closures: <a href="${QUICKMAP_URL}" target="_blank" rel="noopener noreferrer" style="color:#1976d2;">see map markers & QuickMap</a>`
+            : `🚧 <span style="color:#777;">Road closures not available for this area</span>`}<br/>
           <span style="color: #888; font-size: 12px;">Last updated: ${getTimeAgo(mountain.lastUpdated)}</span>
         </div>
       `;
@@ -174,6 +188,10 @@ const Map = ({ center, filters, onMountainHover, onMountainSelect, lockedMountai
     closures.forEach((closure) => {
       if (!closure.lat || !closure.lon || !mapInstance.current.loaded()) return;
 
+      // Chain controls read differently from full closures: amber vs red.
+      const isChain = closure.type === "chain-control";
+      const accent = isChain ? "#b26a00" : "#c62828";
+
       const el = document.createElement("div");
       el.className = "closure-marker";
       el.style.width = "32px";
@@ -183,19 +201,27 @@ const Map = ({ center, filters, onMountainHover, onMountainSelect, lockedMountai
       el.style.cursor = "pointer";
       el.style.animation = "pulse 1.6s infinite ease-in-out";
       el.style.backgroundImage = `url(/icons/SVG/road_closure.svg)`;
-      el.style.backgroundColor = "rgba(255, 100, 100, 0.4)";
-      el.style.border = "1px solid red";
+      el.style.backgroundColor = isChain ? "rgba(255, 179, 0, 0.35)" : "rgba(255, 100, 100, 0.4)";
+      el.style.border = `1px solid ${accent}`;
       el.style.borderRadius = "50%";
 
+      // Every value below comes from the Caltrans feeds, so escape each one —
+      // Mapbox's setHTML injects this string as raw markup.
+      const heading = isChain ? "⛓️ Chain control" : "⛔ Full closure";
+      const routePrefix = closure.route ? `${escapeHtml(closure.route)} · ` : "";
+      const updated = closure.updatedAt ? getTimeAgo(closure.updatedAt) : "";
+
       const html = `
-        <div style="padding: 10px; background: #fff3f3; color: #000; border-radius: 8px; font-size: 13px;">
-          ⚠️ <strong>${closure.location}</strong><br/>
-          ${closure.details}<br/>
-          <span style="color: #555; font-size: 11px;">
-            Tagged closed, disused, or under construction in OpenStreetMap — not a live snow closure.
-          </span><br/>
-          <a href="${closure.source}" target="_blank" rel="noopener noreferrer" style="color: #1976d2; text-decoration: underline;">View on OpenStreetMap</a><br/>
-          <span style="color: #777; font-size: 11px;">Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" style="color: #777;">OpenStreetMap contributors</a></span>
+        <div style="padding: 10px; background: #fff3f3; color: #000; border-radius: 8px; font-size: 13px; max-width: 240px;">
+          <div style="font-weight: bold; color: ${accent};">${heading}</div>
+          <strong>${escapeHtml(closure.location)}</strong><br/>
+          ${routePrefix}${escapeHtml(closure.status)}<br/>
+          ${escapeHtml(closure.details)}<br/>
+          <span style="color: #555; font-size: 11px;">Nearest: ${escapeHtml(closure.mountain)}</span><br/>
+          ${updated ? `<span style="color: #555; font-size: 11px;">Updated ${escapeHtml(updated)}</span><br/>` : ""}
+          <span style="color: #b00020; font-size: 11px; font-weight: 600;">Check QuickMap before you travel.</span><br/>
+          <a href="${QUICKMAP_URL}" target="_blank" rel="noopener noreferrer" style="color: #1976d2; text-decoration: underline;">Open QuickMap</a><br/>
+          <span style="color: #777; font-size: 11px;">Source: Caltrans</span>
         </div>
       `;
 

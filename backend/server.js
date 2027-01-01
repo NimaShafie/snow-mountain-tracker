@@ -10,6 +10,7 @@ const cookieParser = require("cookie-parser");
 
 const logger = require('./utils/logger');
 const weatherSync = require('./jobs/weatherSync');
+const roadClosureSync = require('./jobs/roadClosureSync');
 
 const mountainsRoutes = require('./routes/mountains');
 const roadClosuresRoutes = require('./routes/roadClosures');
@@ -54,5 +55,6 @@ process.on('unhandledRejection', (reason) => {
 
 app.listen(PORT, () => {
   logger.info(`Server is running on port ${PORT}`);
-  weatherSync.start(); // kick off weather + road-closure sync jobs
+  weatherSync.start();      // 3-hour weather sync
+  roadClosureSync.start();  // 15-minute Caltrans road-closure sync
 });

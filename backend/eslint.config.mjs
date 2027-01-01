@@ -18,9 +18,11 @@ export default [
     },
   },
   {
-    // Test files also use the Node test-runner globals.
-    files: ["tests/**/*.js"],
+    // Test files also use the Node test-runner globals. The .mjs case is an
+    // ES-module test that imports the frontend's pure escape helper directly.
+    files: ["tests/**/*.js", "tests/**/*.mjs"],
     languageOptions: {
+      sourceType: "module",
       globals: { ...globals.node },
     },
   },
