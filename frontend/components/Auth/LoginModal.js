@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
-  TextField, Button, Typography, IconButton, Box, Divider
+  TextField, Button, Typography, IconButton, Box, Divider, useMediaQuery
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
@@ -11,6 +12,8 @@ import { toast } from 'react-toastify';
 import { useNotification } from '../../context/NotificationContext';
 
 const LoginModal = ({ onClose, onSwitchToRegister }) => {
+  const theme = useTheme();
+  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -56,7 +59,7 @@ const LoginModal = ({ onClose, onSwitchToRegister }) => {
   };
 
   return (
-    <Dialog open onClose={onClose} maxWidth="md" fullWidth>
+    <Dialog open onClose={onClose} maxWidth="md" fullWidth fullScreen={fullScreen}>
       <DialogTitle sx={{ bgcolor: '#1976d2', color: 'white', display: 'flex', alignItems: 'center' }}>
         <AccountCircleIcon sx={{ mr: 1 }} /> User Login
         <IconButton onClick={onClose} sx={{ position: 'absolute', top: 8, right: 8, color: 'white' }}>
@@ -64,7 +67,7 @@ const LoginModal = ({ onClose, onSwitchToRegister }) => {
         </IconButton>
       </DialogTitle>
       <DialogContent
-        sx={{ paddingTop: '48px !important', paddingX: '32px !important' }}
+        sx={{ paddingTop: '48px !important', paddingX: { xs: '16px !important', sm: '32px !important' } }}
         onKeyDown={handleKeyDown}
       >
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: '24px !important' }}>

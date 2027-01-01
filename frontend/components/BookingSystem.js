@@ -121,10 +121,11 @@ const BookingSystem = ({ mountains = [], selectedMountain }) => {
   return (
     <Paper
       sx={{
-        p: 3,
+        p: { xs: 2, sm: 3 },
         borderRadius: "12px",
         boxShadow: 3,
         height: "100%",
+        overflow: "hidden",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between"
@@ -248,8 +249,8 @@ const BookingSystem = ({ mountains = [], selectedMountain }) => {
             sx={{
               mt: 2,
               width: "100%",
-              height: 180,
-              zoom: 1.3,
+              height: { xs: 150, md: 180 },
+              zoom: { xs: 1, md: 1.3 },
               backgroundImage: `url(${artworkUrl})`,
               backgroundSize: "cover",
               backgroundRepeat: "no-repeat",

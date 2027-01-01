@@ -1,4 +1,5 @@
 import '../styles/globals.css';
+import Head from "next/head";
 import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import theme from "../theme";
@@ -17,6 +18,18 @@ axios.defaults.withCredentials = true;
 export default function MyApp({ Component, pageProps }) {
   return (
     <ThemeProvider theme={theme}>
+      <Head>
+        {/*
+          viewport-fit=cover lets the app draw under the notch / Dynamic Island
+          and rounded corners; combined with env(safe-area-inset-*) in the layout
+          this keeps content clear of the unsafe regions on modern iPhones,
+          including foldable "duo" screens and landscape orientations.
+        */}
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover"
+        />
+      </Head>
       <AuthProvider>
         <NotificationProvider>
           <CssBaseline />

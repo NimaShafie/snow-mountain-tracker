@@ -74,7 +74,7 @@ const Sidebar = ({
   };
 
   return (
-    <Box sx={{ height: "70vh", overflowY: "auto", px: 0.5 }}>
+    <Box sx={{ height: { xs: "50vh", md: "70vh" }, overflowY: "auto", px: 0.5 }}>
       <Box display="flex" alignItems="center" justifyContent="space-between" sx={{ mb: 0 }}>
         <Typography variant="h6">Popular Mountains</Typography>
         <Box textAlign="center">

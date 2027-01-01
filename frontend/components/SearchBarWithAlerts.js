@@ -1,18 +1,36 @@
 import React, { useEffect, useState, useRef } from "react";
 import {
-  Box, TextField, Button, IconButton, Paper, Typography, Tooltip, CircularProgress
+  Box, TextField, Button, IconButton, Paper, Typography, CircularProgress,
+  Dialog, DialogTitle, DialogContent, DialogActions, Chip, Divider, Link
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import CloseIcon from "@mui/icons-material/Close";
+import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+
+// Map a closure status to an MUI Chip color so the dialog reads at a glance.
+const statusColor = (status) => {
+  switch ((status || "").toLowerCase()) {
+    case "closed":
+      return "error";
+    case "delayed":
+      return "warning";
+    case "construction":
+      return "info";
+    default:
+      return "default";
+  }
+};
 
 const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [roadClosures, setRoadClosures] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [selectedClosure, setSelectedClosure] = useState(null);
   const intervalRef = useRef(null);
 
   const handleSearch = () => {
@@ -68,7 +86,7 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
   const visibleClosures = roadClosures.slice(currentIndex, currentIndex + 2);
 
   return (
-    <Box sx={{ display: "flex", gap: 2, mb: 2 }}>
+    <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 2, mb: 2 }}>
       {/* Search Block */}
       <Paper elevation={3} sx={{ flex: 1, p: 2, display: "flex", alignItems: "center", gap: 1 }}>
         <TextField
@@ -78,8 +96,9 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
           onKeyDown={(e) => e.key === "Enter" && handleSearch()}
           fullWidth
         />
-        <Button onClick={handleSearch} variant="contained" sx={{ height: 56 }}>
-          <SearchIcon /> Search
+        <Button onClick={handleSearch} variant="contained" sx={{ height: 56, whiteSpace: "nowrap", minWidth: { xs: "auto", sm: 64 } }}>
+          <SearchIcon />
+          <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, ml: 0.5 }}>Search</Box>
         </Button>
         <IconButton onClick={onLocate} color="primary" sx={{ height: 56 }}>
           <MyLocationIcon fontSize="large" />
@@ -104,31 +123,36 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
         ) : (
           <>
             {visibleClosures.map((alert, i) => (
-              <Box key={i} sx={{ display: "flex", alignItems: "center", mb: 1 }}>
-                <Tooltip title={alert.details}>
-                  <WarningAmberIcon color="warning" sx={{ mr: 1 }} />
-                </Tooltip>
+              <Box
+                key={alert.id || i}
+                onClick={() => setSelectedClosure(alert)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedClosure(alert);
+                  }
+                }}
+                sx={{
+                  display: "flex",
+                  alignItems: "center",
+                  mb: 1,
+                  p: 0.5,
+                  borderRadius: 1,
+                  cursor: "pointer",
+                  transition: "background-color 0.15s",
+                  "&:hover": { backgroundColor: "rgba(0, 0, 0, 0.04)" }
+                }}
+              >
+                <WarningAmberIcon color="warning" sx={{ mr: 1 }} />
                 <Typography variant="body2" sx={{ fontWeight: "bold", flex: 1 }}>
                   {alert.location}
                 </Typography>
                 <Typography variant="body2" color="error" sx={{ fontWeight: 500, mr: 1 }}>
                   {alert.status}
                 </Typography>
-                {alert.source && (
-                  <Typography
-                    component="a"
-                    href={alert.source}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    sx={{
-                      fontSize: "0.75rem",
-                      color: "#1565c0",
-                      textDecoration: "underline"
-                    }}
-                  >
-                    Source
-                  </Typography>
-                )}
+                <ChevronRightIcon fontSize="small" color="action" />
               </Box>
             ))}
 
@@ -141,6 +165,78 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
           </>
         )}
       </Paper>
+
+      {/* Road Closure Details Dialog */}
+      <Dialog
+        open={Boolean(selectedClosure)}
+        onClose={() => setSelectedClosure(null)}
+        maxWidth="xs"
+        fullWidth
+      >
+        {selectedClosure && (
+          <>
+            <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, pr: 6 }}>
+              <WarningAmberIcon color="warning" />
+              <Box component="span" sx={{ flex: 1 }}>{selectedClosure.location}</Box>
+              <IconButton
+                onClick={() => setSelectedClosure(null)}
+                size="small"
+                sx={{ position: "absolute", right: 8, top: 8 }}
+              >
+                <CloseIcon />
+              </IconButton>
+            </DialogTitle>
+            <DialogContent dividers>
+              <Box sx={{ mb: 2 }}>
+                <Chip
+                  label={selectedClosure.status}
+                  color={statusColor(selectedClosure.status)}
+                  size="small"
+                />
+              </Box>
+
+              <Typography variant="body2" sx={{ mb: 2 }}>
+                {selectedClosure.details || "No additional details available."}
+              </Typography>
+
+              {(selectedClosure.lat != null && selectedClosure.lon != null) && (
+                <>
+                  <Divider sx={{ my: 1.5 }} />
+                  <Typography variant="caption" color="text.secondary" display="block">
+                    Coordinates
+                  </Typography>
+                  <Typography variant="body2" sx={{ mb: 1 }}>
+                    {Number(selectedClosure.lat).toFixed(4)}, {Number(selectedClosure.lon).toFixed(4)}
+                  </Typography>
+                  <Link
+                    href={`https://www.google.com/maps/search/?api=1&query=${selectedClosure.lat},${selectedClosure.lon}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="body2"
+                    sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}
+                  >
+                    View on map <OpenInNewIcon sx={{ fontSize: 14 }} />
+                  </Link>
+                </>
+              )}
+            </DialogContent>
+            <DialogActions>
+              {selectedClosure.source && (
+                <Button
+                  component="a"
+                  href={selectedClosure.source}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  startIcon={<OpenInNewIcon />}
+                >
+                  Source
+                </Button>
+              )}
+              <Button onClick={() => setSelectedClosure(null)}>Close</Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
     </Box>
   );
 };

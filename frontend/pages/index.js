@@ -152,7 +152,7 @@ const Home = () => {
   };
 
   return (
-    <Box sx={{ minHeight: "100vh", display: "flex", flexDirection: "column", position: "relative", zIndex: 1, overflowX: "hidden", backgroundColor: "transparent", pb: "40px" }}>
+    <Box sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column", position: "relative", zIndex: 1, overflowX: "hidden", backgroundColor: "transparent", pb: { xs: "calc(56px + env(safe-area-inset-bottom))", md: "40px" } }}>
       <Snowfall />
       <Head>
         <title>Snow Mountain Tracker</title>
@@ -167,27 +167,44 @@ const Home = () => {
           top: 0,
           left: 0,
           right: 0,
-          py: 1.6,
-          px: 4,
+          pt: "calc(env(safe-area-inset-top) + 12.8px)",
+          pb: 1.6,
+          pl: "calc(env(safe-area-inset-left) + 16px)",
+          pr: "calc(env(safe-area-inset-right) + 16px)",
           backgroundColor: scrolled ? "#104ca1" : "#1565c0",
           color: "white",
           zIndex: 1200,
           display: "flex",
           alignItems: "center",
-          justifyContent: "center",
+          justifyContent: "space-between",
+          gap: 1,
           textAlign: "center",
           boxShadow: "0 2px 8px rgba(0,0,0,0.2)",
           transition: "background-color 0.3s"
         }}
       >
-        <Typography variant="h4" sx={{ animation: "fadeInDown 0.5s ease-in-out" }}>
+        {/* Spacer (desktop only) balances the auth controls so the title stays centered. */}
+        <Box sx={{ display: { xs: "none", md: "block" }, width: 160, flexShrink: 0 }} />
+
+        <Typography
+          variant="h4"
+          sx={{
+            animation: "fadeInDown 0.5s ease-in-out",
+            flex: 1,
+            minWidth: 0,
+            fontSize: { xs: "1.15rem", sm: "1.6rem", md: "2.125rem" },
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis"
+          }}
+        >
           🏔️ Snow Mountain Tracker 🏔️
         </Typography>
 
-        <Box sx={{ position: "absolute", right: 24, display: "flex", gap: 1 }}>
+        <Box sx={{ display: "flex", gap: 1, flexShrink: 0 }}>
           {user ? (
             <>
-              <IconButton onClick={handleMenuOpen}>
+              <IconButton onClick={handleMenuOpen} sx={{ p: 0.5 }}>
                 <Avatar>{getInitials()}</Avatar>
               </IconButton>
               <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={handleMenuClose}>
@@ -198,23 +215,25 @@ const Home = () => {
             </>
           ) : (
             <>
-              <Button variant="contained" onClick={() => openModal("login")}>Login</Button>
-              <Button variant="contained" onClick={() => openModal("register")}>Register</Button>
+              <Button variant="contained" size={isMobile ? "small" : "medium"} onClick={() => openModal("login")}>Login</Button>
+              <Button variant="contained" size={isMobile ? "small" : "medium"} onClick={() => openModal("register")}>Register</Button>
             </>
           )}
         </Box>
       </Box>
 
       {/* MAIN LAYOUT */}
-      <Container maxWidth="xl" sx={{ flex: 1, pt: "85px", pb: 4 }}>
-        <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 2 }}>
+      <Container maxWidth="xl" sx={{ flex: 1, pt: { xs: "calc(env(safe-area-inset-top) + 72px)", md: "85px" }, pb: 4, px: { xs: 1.5, sm: 3 } }}>
+        <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, alignItems: { xs: "stretch", md: "flex-start" }, justifyContent: "space-between", gap: 2 }}>
           <Box sx={{
-            flexBasis: "22%",
-            minWidth: 280,
-            maxWidth: 360,
+            flexBasis: { md: "22%" },
+            width: { xs: "100%", md: "auto" },
+            minWidth: { xs: 0, md: 280 },
+            maxWidth: { xs: "100%", md: 360 },
             height: {
-              xs: "calc(60vh + 160px)",
-              "@media (max-width:1920px)": {
+              xs: "auto",
+              md: "calc(60vh + 160px)",
+              "@media (min-width:900px) and (max-width:1920px)": {
                 height: "calc(60vh + 195px)"
               }
             },
@@ -264,7 +283,7 @@ const Home = () => {
           </Box>
 
           {/* MAP AND FILTER */}
-          <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column", minWidth: 700 }}>
+          <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column", width: { xs: "100%", md: "auto" }, minWidth: { xs: 0, md: 700 } }}>
             <SearchBarWithAlerts
               onSearch={(query) => {
                 fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}`)
@@ -282,22 +301,24 @@ const Home = () => {
               }}
               onLocate={handleLocateMe}
             />
-            <Box sx={{ height: "calc(60vh)", borderRadius: 1, boxShadow: 8, position: "relative" }}>
+            <Box sx={{ height: { xs: "65dvh", md: "60vh" }, minHeight: 360, borderRadius: 1, boxShadow: 8, position: "relative", display: "flex", flexDirection: "column" }}>
               <MountainFilter filters={filters} setFilters={setFilters} />
-              <Map
-                center={mapCenter}
-                filters={filters}
-                onMountainHover={handleMountainHover}
-                onMountainSelect={handleMountainSelect}
-                lockedMountain={lockedMountain}
-              />
+              <Box sx={{ flex: 1, minHeight: 0 }}>
+                <Map
+                  center={mapCenter}
+                  filters={filters}
+                  onMountainHover={handleMountainHover}
+                  onMountainSelect={handleMountainSelect}
+                  lockedMountain={lockedMountain}
+                />
+              </Box>
             </Box>
           </Box>
         </Box>
 
         {/* BOOKING & CALENDAR */}
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "stretch", gap: 2, mt: 2.5 }}>
-          <Box sx={{ flex: 1 }}>
+        <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, justifyContent: "space-between", alignItems: "stretch", gap: 2, mt: 2.5 }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
             <BookingSystem mountains={mountains} selectedMountain={selectedMountain} />
           </Box>
           <Paper elevation={3} sx={{
@@ -320,7 +341,9 @@ const Home = () => {
         bottom: 0,
         left: 0,
         right: 0,
-        py: 1.6,
+        pt: 1.6,
+        pb: "calc(env(safe-area-inset-bottom) + 12.8px)",
+        px: "calc(env(safe-area-inset-left) + 16px)",
         textAlign: "center",
         backgroundColor: "#1565c0",
         color: "white",
@@ -334,6 +357,7 @@ const Home = () => {
         src="/logo/smt-logo.png"
         alt="SMT Watermark"
         sx={{
+          display: { xs: "none", md: "block" },
           position: "fixed",
           bottom: 53,
           right: 10,

@@ -4,6 +4,9 @@ const router = express.Router();
 const db = require("../models/database");
 const requireAuth = require("../middleware/auth");
 
+const DATABASE_ENABLED = process.env.DATABASE_ENABLED === "true";
+const MAX = 100;
+
 // POST /booking — create booking and prevent duplicates
 router.post("/", requireAuth, async (req, res) => {
   const user_id = req.user.user_id; // derived from the verified token, never the client body
@@ -11,6 +14,15 @@ router.post("/", requireAuth, async (req, res) => {
 
   if (!lift_id || !reservation_date || !slot) {
     return res.status(400).json({ message: "Missing required booking fields." });
+  }
+
+  // Mock mode (no MySQL): return the QR stub without persisting, so the
+  // booking flow stays demoable — mirrors USE_MOCK_MOUNTAINS for mountains.
+  if (!DATABASE_ENABLED) {
+    const qr_code = `QR-${user_id}-${lift_id}-${slot}-${reservation_date.replace(/-/g, "")}`;
+    return res
+      .status(201)
+      .json({ qr_code_url: `https://api.qrserver.com/v1/create-qr-code/?data=${qr_code}` });
   }
 
   try {
@@ -45,10 +57,14 @@ router.post("/", requireAuth, async (req, res) => {
 // GET /booking/availability
 router.get("/availability", async (req, res) => {
   const { lift_id, reservation_date } = req.query;
-  const MAX = 100;
 
   if (!lift_id || !reservation_date) {
     return res.status(400).json({ message: "Missing lift_id or reservation_date" });
+  }
+
+  // Mock mode (no MySQL): every slot is wide open so the booking UI is usable.
+  if (!DATABASE_ENABLED) {
+    return res.json({ AM: MAX, PM: MAX });
   }
 
   try {
@@ -81,6 +97,10 @@ router.get("/user/:user_id", requireAuth, async (req, res) => {
   if (String(user_id) !== String(req.user.user_id)) {
     return res.status(403).json({ message: "Forbidden" });
   }
+  // Mock mode (no MySQL): no bookings are persisted, so report none.
+  if (!DATABASE_ENABLED) {
+    return res.json([]);
+  }
   try {
     const [rows] = await db.query(
       `SELECT booking_id, reservation_date, slot, qr_code, lift_id
@@ -99,6 +119,9 @@ router.get("/user/:user_id", requireAuth, async (req, res) => {
 // POST /booking/cancel/:booking_id
 router.post("/cancel/:booking_id", requireAuth, async (req, res) => {
   const { booking_id } = req.params;
+  if (!DATABASE_ENABLED) {
+    return res.status(503).json({ message: "Database is currently disabled" });
+  }
   try {
     // Scope the cancel to the authenticated owner so users can't cancel others' bookings.
     const [result] = await db.query(

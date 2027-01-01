@@ -6,14 +6,27 @@
 html, body, #__next {
   margin: 0;
   padding: 0;
-  height: 100%;
+  min-height: 100%;
+  /* dvh tracks the *visible* viewport as mobile browser chrome shows/hides,
+     so the layout never leaves a gap or gets clipped behind the URL bar. */
+  min-height: 100dvh;
   width: 100%;
+  max-width: 100%;
   overflow-x: hidden;
   background-color: #f0f7ff;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
     Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  /* Don't let iOS bump font sizes in landscape. */
+  -webkit-text-size-adjust: 100%;
   position: relative;
 }
+
+/* Smooth momentum scrolling for inner scroll areas on iOS. */
+* {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* The blur overlay must follow the visible viewport too (see below). */
 
 @keyframes scrollSnowflakes {
   0% { background-position-y: 0; }
@@ -33,8 +46,8 @@ body::after {
   position: fixed;
   top: 0;
   left: 0;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100dvh;
   backdrop-filter: blur(2px);
   z-index: -1;
   pointer-events: none;

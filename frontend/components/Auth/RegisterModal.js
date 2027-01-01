@@ -3,8 +3,10 @@
 import React, { useState } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
-  TextField, Button, Typography, IconButton, Box, Divider, InputAdornment
+  TextField, Button, Typography, IconButton, Box, Divider, InputAdornment,
+  useMediaQuery
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import EmailIcon from '@mui/icons-material/Email';
@@ -13,6 +15,8 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 
 const RegisterModal = ({ onClose, onSwitchToLogin }) => {
+  const theme = useTheme();
+  const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -84,7 +88,7 @@ const RegisterModal = ({ onClose, onSwitchToLogin }) => {
   };
 
   return (
-    <Dialog open onClose={onClose} maxWidth="md" fullWidth>
+    <Dialog open onClose={onClose} maxWidth="md" fullWidth fullScreen={fullScreen}>
       <DialogTitle sx={{ bgcolor: '#1976d2', color: 'white', display: 'flex', alignItems: 'center' }}>
         <PersonAddIcon sx={{ mr: 1 }} /> Create Your Account
         <IconButton onClick={onClose} sx={{ position: 'absolute', top: 8, right: 8, color: 'white' }}>
@@ -92,7 +96,7 @@ const RegisterModal = ({ onClose, onSwitchToLogin }) => {
         </IconButton>
       </DialogTitle>
 
-      <DialogContent sx={{ paddingTop: '48px !important', paddingX: 4 }}>
+      <DialogContent sx={{ paddingTop: '48px !important', paddingX: { xs: 2, sm: 4 } }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           <TextField
             label="Name"
