@@ -48,6 +48,25 @@ MYSQL_HOST=mysql_host_here
 MYSQL_USER=mysql_user_here
 MYSQL_PASSWORD=mysql_password_here
 MYSQL_DATABASE=mysql_database_here
+MYSQL_PORT=3306
+MYSQL_SERVER_PUBLIC_KEY_FILE=
+```
+
+`MYSQL_SERVER_PUBLIC_KEY_FILE` is optional. Set it to the path of MySQL's
+`public_key.pem` when the account uses `caching_sha2_password` and the
+connection is not protected by TLS — `mysql2` needs the server's RSA public
+key to complete that login, and without it the first login after MySQL's
+password cache is emptied (e.g. after a restart) fails and every database
+route returns HTTP 500. Leave it blank if you connect over TLS or the user
+authenticates with `mysql_native_password`.
+
+In production the key is provided to the backend through a systemd drop-in, so
+it is re-read on every start:
+
+```ini
+[Service]
+LoadCredential=mysql-public-key:/var/lib/mysql/public_key.pem
+Environment=MYSQL_SERVER_PUBLIC_KEY_FILE=%d/mysql-public-key
 ```
 
 ## Running with Docker
