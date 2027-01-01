@@ -349,7 +349,18 @@ const Home = () => {
         color: "white",
         zIndex: 1100
       }}>
-        <Typography variant="body2">© {new Date().getFullYear()} Snow Mountain Tracker</Typography>
+        <Typography variant="body2">
+          © 2026–2027 Snow Mountain Tracker&nbsp;·&nbsp;Made by{" "}
+          <Box
+            component="a"
+            href="https://github.com/NimaShafie"
+            target="_blank"
+            rel="noopener noreferrer"
+            sx={{ color: "inherit", fontWeight: 600, textDecoration: "underline" }}
+          >
+            Nima Shafie
+          </Box>
+        </Typography>
       </Box>
 
       <Box
