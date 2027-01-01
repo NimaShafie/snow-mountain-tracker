@@ -107,12 +107,17 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
 
       {/* Road Closure Alerts Block */}
       <Paper elevation={3} sx={{ flex: 1, p: 2, background: "#fff7f6", position: "relative", minHeight: 112 }}>
-        <Box display="flex" justifyContent="space-between" alignItems="center" mb={1}>
+        <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.5}>
           <Typography variant="subtitle1">🚧 Road Closures</Typography>
           <Typography variant="body2" color="text.secondary">
-            {loading ? "" : `${roadClosures.length} active`}
+            {loading ? "" : `${roadClosures.length} tagged`}
           </Typography>
         </Box>
+
+        <Typography variant="caption" color="text.secondary" display="block" mb={1}>
+          Roads tagged closed, disused, or under construction in OpenStreetMap —
+          not live snow closures.
+        </Typography>
 
         {loading ? (
           <Box display="flex" justifyContent="center" alignItems="center" height={60}>
@@ -164,6 +169,19 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
             )}
           </>
         )}
+
+        <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
+          Data ©{" "}
+          <Link
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener noreferrer"
+            color="inherit"
+            underline="always"
+          >
+            OpenStreetMap contributors
+          </Link>
+        </Typography>
       </Paper>
 
       {/* Road Closure Details Dialog */}

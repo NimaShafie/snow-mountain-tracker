@@ -1,15 +1,22 @@
 const db = require('../models/database');
 const axios = require('axios');
+const haversine = require('haversine-distance');
 const roadClosureCache = require("../utils/roadClosureCache");
+const roadClosureStore = require("../utils/roadClosureStore");
 
 const STALE_THRESHOLD_MS = 3 * 60 * 60 * 1000;
 
-// Per-request cap and a short pause between Overpass calls so we stay within
-// their fair-use limits and one slow/hanging request can't stall the whole run.
-const OVERPASS_TIMEOUT_MS = 25000;
-const OVERPASS_PAUSE_MS = 1000;
-
-const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// Overpass fair-use: identify the app in the User-Agent (never a browser, no
+// personal name/email), declare a query [timeout:], and on any failure keep the
+// last good data and wait for the next scheduled run — no retry loop, no server
+// switching. See https://dev.overpass-api.de/overpass-doc/en/preface/commons.html
+// and https://operations.osmfoundation.org/policies/api/.
+const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+const OVERPASS_USER_AGENT = "SnowMountainTracker/1.0 (+https://smtracker.shafie.org)";
+const OVERPASS_QUERY_TIMEOUT_S = 90;            // [timeout:] inside the query
+const OVERPASS_AXIOS_TIMEOUT_MS = 95000;        // slightly longer than the query
+const CLOSURES_REFRESH_INTERVAL_MS = 3 * 60 * 60 * 1000; // skip if refreshed this recently
+const CLOSURE_SEARCH_RADIUS_M = 16000;
 
 const runOnce = async () => {
   try {
@@ -102,72 +109,115 @@ async function refreshRoadClosures() {
       return;
     }
 
-    const [mountains] = await db.query("SELECT name, latitude, longitude FROM mountains");
-
-    // 🛰️ Live Overpass fetch
-    const closures = [];
-    let anySucceeded = false;
-
-    for (let i = 0; i < mountains.length; i++) {
-      const mtn = mountains[i];
-      const lat = parseFloat(mtn.latitude);
-      const lon = parseFloat(mtn.longitude);
-      const radius = 16000;
-
-      const query = `
-        [out:json];
-        (
-          way["highway"]["access"="no"](around:${radius},${lat},${lon});
-          way["highway"]["construction"](around:${radius},${lat},${lon});
-          way["highway"]["disused"](around:${radius},${lat},${lon});
-        );
-        out center;
-      `;
-
-      // Isolate each mountain: one failed/timed-out Overpass request must not
-      // discard the closures already gathered for the others.
-      try {
-        const res = await axios.post("https://overpass-api.de/api/interpreter", `data=${encodeURIComponent(query)}`, {
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          timeout: OVERPASS_TIMEOUT_MS
-        });
-        anySucceeded = true;
-
-        for (const el of res.data.elements || []) {
-          if (!el.center || !el.tags) continue;
-
-          closures.push({
-            id: `osm-${el.id}`,
-            location: el.tags.name || `near ${mtn.name}`,
-            lat: el.center.lat,
-            lon: el.center.lon,
-            status: el.tags.construction ? "Construction" : el.tags.disused ? "Disused" : "Closed",
-            details: el.tags.highway ? `Tagged as: ${el.tags.highway}` : "Unknown type",
-            source: `https://openstreetmap.org/way/${el.id}`
-          });
-
-          console.log("📍 Creating closure marker:", el.tags.name || `near ${mtn.name}`, el.center.lat, el.center.lon);
-        }
-      } catch (err) {
-        console.error(`❌ Overpass request failed for ${mtn.name}:`, err.message);
+    // Hydrate the last good result from MySQL. This keeps the in-memory cache
+    // warm after a restart and tells us when we last succeeded, so a restart
+    // does not trigger a fresh Overpass request.
+    let stored = null;
+    try {
+      stored = await roadClosureStore.load();
+    } catch (err) {
+      console.error("❌ Could not load stored road closures:", err.message);
+    }
+    if (stored) {
+      roadClosureCache.setClosures(stored.closures);
+      if (stored.fetchedAt && Date.now() - stored.fetchedAt < CLOSURES_REFRESH_INTERVAL_MS) {
+        console.log("🟢 Road closures refreshed within the last 3h — skipping Overpass fetch.");
+        return;
       }
-
-      // Brief pause between requests (skip after the last one).
-      if (i < mountains.length - 1) await delay(OVERPASS_PAUSE_MS);
     }
 
-    // If every request failed we have no fresh data — keep the last good cache
-    // rather than wiping it out with an empty list.
-    if (!anySucceeded) {
-      console.error("❌ All Overpass requests failed — keeping previous closures");
+    const [mountains] = await db.query("SELECT name, latitude, longitude FROM mountains");
+    if (!mountains.length) return;
+
+    // 🛰️ One combined Overpass query for all mountains (not one request each).
+    const query = buildOverpassQuery(mountains);
+
+    let res;
+    try {
+      res = await axios.post(OVERPASS_URL, `data=${encodeURIComponent(query)}`, {
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": OVERPASS_USER_AGENT
+        },
+        timeout: OVERPASS_AXIOS_TIMEOUT_MS
+      });
+    } catch (err) {
+      // 406 / 429 / 5xx / network error: keep the previous data and wait for the
+      // next 3-hour run. Deliberately no retry loop and no server switching —
+      // hammering or hopping servers is what gets a client blocked.
+      const status = err.response?.status;
+      console.error(`❌ Overpass request failed (${status || err.code || err.message}) — keeping previous closures`);
       return;
     }
 
+    const closures = parseClosures(res.data, mountains);
+
     roadClosureCache.setClosures(closures);
+    try {
+      await roadClosureStore.save(closures);
+    } catch (err) {
+      console.error("❌ Could not persist road closures:", err.message);
+    }
     console.log(`🚦 Synced ${closures.length} closures from Overpass`);
   } catch (err) {
     console.error("❌ Road closure sync failed:", err.message);
   }
+}
+
+// Build a single Overpass query spanning every mountain. Declaring [timeout:]
+// keeps us under the server's default 180s cap for this larger combined query.
+function buildOverpassQuery(mountains) {
+  const clauses = [];
+  for (const mtn of mountains) {
+    const lat = parseFloat(mtn.latitude);
+    const lon = parseFloat(mtn.longitude);
+    if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
+    const at = `(around:${CLOSURE_SEARCH_RADIUS_M},${lat},${lon})`;
+    clauses.push(`  way["highway"]["access"="no"]${at};`);
+    clauses.push(`  way["highway"]["construction"]${at};`);
+    clauses.push(`  way["highway"]["disused"]${at};`);
+  }
+  return `[out:json][timeout:${OVERPASS_QUERY_TIMEOUT_S}];\n(\n${clauses.join("\n")}\n);\nout center;`;
+}
+
+// Turn Overpass elements into closure markers: label each with its nearest
+// mountain and drop duplicates that the overlapping search radii return twice.
+function parseClosures(data, mountains) {
+  const byId = new Map();
+  for (const el of (data && data.elements) || []) {
+    if (!el.center || !el.tags) continue;
+
+    const id = `osm-${el.id}`;
+    if (byId.has(id)) continue; // dedupe by OSM id
+
+    const near = nearestMountain(el.center.lat, el.center.lon, mountains);
+    byId.set(id, {
+      id,
+      location: el.tags.name || (near ? `near ${near.name}` : "Unknown location"),
+      lat: el.center.lat,
+      lon: el.center.lon,
+      status: el.tags.construction ? "Construction" : el.tags.disused ? "Disused" : "Closed",
+      details: el.tags.highway ? `Tagged as: ${el.tags.highway}` : "Unknown type",
+      source: `https://openstreetmap.org/way/${el.id}`
+    });
+  }
+  return Array.from(byId.values());
+}
+
+function nearestMountain(lat, lon, mountains) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const mtn of mountains) {
+    const mlat = parseFloat(mtn.latitude);
+    const mlon = parseFloat(mtn.longitude);
+    if (Number.isNaN(mlat) || Number.isNaN(mlon)) continue;
+    const d = haversine({ lat, lon }, { lat: mlat, lon: mlon });
+    if (d < bestDist) {
+      bestDist = d;
+      best = mtn;
+    }
+  }
+  return best;
 }
 
 const SYNC_INTERVAL_MS = 3 * 60 * 60 * 1000; // 3 hours
@@ -184,4 +234,12 @@ function start() {
   }, SYNC_INTERVAL_MS);
 }
 
-module.exports = { runOnce, refreshSingleMountain, refreshRoadClosures, start };
+module.exports = {
+  runOnce,
+  refreshSingleMountain,
+  refreshRoadClosures,
+  start,
+  // Exposed for unit tests (mocked responses — no network access).
+  buildOverpassQuery,
+  parseClosures
+};

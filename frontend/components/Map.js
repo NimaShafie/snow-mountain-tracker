@@ -191,7 +191,11 @@ const Map = ({ center, filters, onMountainHover, onMountainSelect, lockedMountai
         <div style="padding: 10px; background: #fff3f3; color: #000; border-radius: 8px; font-size: 13px;">
           ⚠️ <strong>${closure.location}</strong><br/>
           ${closure.details}<br/>
-          <a href="${closure.source}" target="_blank" style="color: #1976d2; text-decoration: underline;">View Source</a>
+          <span style="color: #555; font-size: 11px;">
+            Tagged closed, disused, or under construction in OpenStreetMap — not a live snow closure.
+          </span><br/>
+          <a href="${closure.source}" target="_blank" rel="noopener noreferrer" style="color: #1976d2; text-decoration: underline;">View on OpenStreetMap</a><br/>
+          <span style="color: #777; font-size: 11px;">Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" style="color: #777;">OpenStreetMap contributors</a></span>
         </div>
       `;
 

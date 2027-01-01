@@ -39,6 +39,17 @@ CREATE TABLE mountains (
   PRIMARY KEY (id)
 );
 
+-- Durable, single-row cache of the last good road-closure fetch from the
+-- Overpass API. Production can only persist to MySQL (not its own folder), so
+-- this lets a restart reuse the last result instead of firing a new request.
+-- The backend upserts the row with id = 1.
+CREATE TABLE road_closures_cache (
+  id          TINYINT NOT NULL DEFAULT 1,
+  closures    LONGTEXT NOT NULL,          -- JSON array of closure objects
+  fetched_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id)
+);
+
 CREATE TABLE bookings (
   booking_id        INT NOT NULL AUTO_INCREMENT,
   user_id           INT NOT NULL,
