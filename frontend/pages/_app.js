@@ -29,6 +29,16 @@ export default function MyApp({ Component, pageProps }) {
           name="viewport"
           content="width=device-width, initial-scale=1, viewport-fit=cover"
         />
+        <link rel="manifest" href="/site.webmanifest" />
+        <link rel="apple-touch-icon" href="/logo/smt-logo.png" />
+        <meta name="theme-color" content="#12557f" />
+        {/* Google Search Console verification — set NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION. */}
+        {process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION && (
+          <meta
+            name="google-site-verification"
+            content={process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION}
+          />
+        )}
       </Head>
       <AuthProvider>
         <NotificationProvider>

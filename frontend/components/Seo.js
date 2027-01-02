@@ -10,14 +10,18 @@ export default function Seo({
   title,
   description = SITE.description,
   path = "/",
-  image = SITE.ogImage,
+  image,
   type = "website",
   noindex = false,
   jsonLd = null,
 }) {
   const fullTitle = title ? `${title} — ${SITE.name}` : SITE.name;
   const canonical = absoluteUrl(path);
-  const ogImage = absoluteUrl(image);
+  // Default to the dynamic OG card keyed to this page's title; an explicit
+  // `image` prop (e.g. a static asset) still wins.
+  const ogImage = absoluteUrl(
+    image || `/api/og?title=${encodeURIComponent(title || SITE.name)}`
+  );
   const blocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
 
   return (

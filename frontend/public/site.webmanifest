@@ -1,0 +1,25 @@
+{
+  "name": "Snow Mountain Tracker",
+  "short_name": "SnowMT",
+  "description": "Live snow reports, an interactive resort map, road closures and lift-ticket booking for skiers and snowboarders.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b2b4a",
+  "theme_color": "#12557f",
+  "categories": ["travel", "weather", "sports"],
+  "icons": [
+    {
+      "src": "/logo/smt-logo.png",
+      "sizes": "650x835",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo/smt-logo.png",
+      "sizes": "650x835",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
