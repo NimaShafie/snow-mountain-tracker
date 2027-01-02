@@ -242,14 +242,16 @@ test("parseClosureRecords: keeps only started full closures; drops planned/ended
 
 // --- chain control -----------------------------------------------------------
 
-test("mapChainStatus: maps RC/ROAD CLOSED and R-1..R-3; ignores R-0, trucks and garbage", () => {
+test("mapChainStatus: maps RC/ROAD CLOSED, HT and R-1..R-3; ignores R-0, trucks and garbage", () => {
   assert.strictEqual(mapChainStatus("RC"), "Closed");
   assert.strictEqual(mapChainStatus("ROAD CLOSED"), "Closed");
+  assert.strictEqual(mapChainStatus("HT"), "Traffic held");
   assert.strictEqual(mapChainStatus("R-1"), "Chains required");
   assert.strictEqual(mapChainStatus("R-2"), "Chains required");
   assert.strictEqual(mapChainStatus("R-3"), "Chains required");
   assert.strictEqual(mapChainStatus("R-0"), null);
   assert.strictEqual(mapChainStatus("MAX"), null);
+  assert.strictEqual(mapChainStatus("TTA"), null);
   assert.strictEqual(mapChainStatus("-118.1234"), null); // malformed D7 row
   assert.strictEqual(mapChainStatus(undefined), null);
 });
@@ -273,6 +275,40 @@ test("parseChainControlRecords: keeps in-service RC/R-x near a mountain; skips t
   assert.strictEqual(chains.route, "US-395");
   assert.strictEqual(chains.location, "Crestview");
   assert.strictEqual(chains.source, "https://quickmap.dot.ca.gov/");
+});
+
+test("parseChainControlRecords: keeps a held-traffic (HT) record with its route and name", () => {
+  const json = {
+    data: [
+      {
+        cc: {
+          index: "3-ED-50-66.82-E-252",
+          location: {
+            district: "3",
+            locationName: "Echo Summit (Holding only)",
+            latitude: "38.813110",
+            longitude: "-120.029660",
+            direction: "East",
+            route: "US-50",
+          },
+          inService: "true",
+          statusData: {
+            status: "HT",
+            statusDescription:
+              "All traffic is being held at the chain control check point due to incidents or weather related conditions.",
+          },
+        },
+      },
+    ],
+  };
+
+  const recs = parseChainControlRecords(json, FETCHED_AT);
+  assert.strictEqual(recs.length, 1);
+  const r = recs[0];
+  assert.strictEqual(r.status, "Traffic held");
+  assert.strictEqual(r.route, "US-50");
+  assert.strictEqual(r.location, "Echo Summit (Holding only)");
+  assert.strictEqual(r.id, "caltrans-cc-3-ED-50-66.82-E-252");
 });
 
 // --- point 1: every record carries a route and a name (read from cc.location) -
@@ -365,6 +401,66 @@ test("mergeFeeds: when a spot has both Closed and Chains required, only Closed i
   const merged = mergeFeeds([], chainRecs);
   assert.strictEqual(merged.length, 1);
   assert.strictEqual(merged[0].status, "Closed", "Closed wins even when it is listed second");
+});
+
+// --- status ranking at one spot ----------------------------------------------
+
+test("mergeFeeds: at one spot the most restrictive status wins, in any input order", () => {
+  const spot = { route: "US-50", lat: 38.8131, lon: -120.0297, type: "chain-control", mountain: "Heavenly Mountain", _endKey: null };
+  const closed = { ...spot, id: "closed", status: "Closed" };
+  const held = { ...spot, id: "held", status: "Traffic held" };
+  const chains = { ...spot, id: "chains", status: "Chains required" };
+
+  // Closed beats Traffic held.
+  assert.strictEqual(mergeFeeds([], [held, closed]).length, 1);
+  assert.strictEqual(mergeFeeds([], [held, closed])[0].status, "Closed");
+  assert.strictEqual(mergeFeeds([], [closed, held])[0].status, "Closed");
+
+  // Traffic held beats Chains required.
+  assert.strictEqual(mergeFeeds([], [chains, held]).length, 1);
+  assert.strictEqual(mergeFeeds([], [chains, held])[0].status, "Traffic held");
+  assert.strictEqual(mergeFeeds([], [held, chains])[0].status, "Traffic held");
+});
+
+test("mergeFeeds: a named closure and a chain-control entry at the same spot become one", () => {
+  const closureRecs = [
+    { id: "caltrans-lcs-gate", route: "US-50", status: "Closed", lat: 38.8131, lon: -120.0297, type: "closure", mountain: "Heavenly Mountain", _endKey: "50|echo summit|twin bridges" },
+  ];
+  const chainRecs = [
+    { id: "caltrans-cc-ht", route: "US-50", status: "Traffic held", lat: 38.8132, lon: -120.0298, type: "chain-control", mountain: "Heavenly Mountain", _endKey: null },
+  ];
+
+  const merged = mergeFeeds(closureRecs, chainRecs);
+  assert.strictEqual(merged.length, 1, "same spot on the same route collapses to one entry");
+  assert.strictEqual(merged[0].status, "Closed");
+});
+
+test("mergeFeeds: two distant closures with identical end names stay separate", () => {
+  const json = {
+    data: [
+      {
+        lcs: {
+          index: "TWCG-1",
+          closure: { closureID: "TWCG", typeOfClosure: "Full", facility: "Conventional Hwy", code1097: { isCode1097: "true" }, code1098: { isCode1098: "false" }, code1022: { isCode1022: "false" } },
+          location: { begin: { beginRoute: "SR-120", beginLatitude: "37.7000", beginLongitude: "-119.1000", beginLocationName: "Winter Closure Gate" }, end: { endLocationName: "Winter Closure Gate" } },
+        },
+      },
+      {
+        lcs: {
+          index: "TWCG-2",
+          closure: { closureID: "TWCG", typeOfClosure: "Full", facility: "Conventional Hwy", code1097: { isCode1097: "true" }, code1098: { isCode1098: "false" }, code1022: { isCode1022: "false" } },
+          location: { begin: { beginRoute: "SR-120", beginLatitude: "37.7300", beginLongitude: "-119.1400", beginLocationName: "Winter Closure Gate" }, end: { endLocationName: "Winter Closure Gate" } },
+        },
+      },
+    ],
+  };
+
+  const recs = parseClosureRecords(json, FETCHED_AT);
+  assert.strictEqual(recs.length, 2);
+  for (const r of recs) assert.strictEqual(r._endKey, null, "same-name ends give no merge key");
+
+  const merged = mergeFeeds(recs, []);
+  assert.strictEqual(merged.length, 2, "distant closures sharing an end name must not merge");
 });
 
 // --- merge / dedupe ----------------------------------------------------------

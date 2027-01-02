@@ -18,6 +18,8 @@ const statusColor = (status) => {
   switch ((status || "").toLowerCase()) {
     case "closed":
       return "error";
+    case "traffic held":
+      return "error";
     case "chains required":
       return "warning";
     case "delayed":
@@ -103,8 +105,8 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
         </Box>
 
         <Typography variant="caption" color="text.secondary" display="block" mb={1}>
-          Full closures and chain controls near Mammoth, Big Bear, Mt. Baldy and
-          Heavenly (California only). Check QuickMap before you travel.
+          Full closures, held traffic and chain controls near Mammoth, Big Bear,
+          Mt. Baldy and Heavenly (California only). Check QuickMap before you travel.
         </Typography>
 
         {loading ? (
@@ -142,7 +144,7 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
                 }}
               >
                 <WarningAmberIcon
-                  color={alert.type === "chain-control" ? "warning" : "error"}
+                  color={statusColor(alert.status)}
                   sx={{ mr: 1 }}
                 />
                 <Typography variant="body2" sx={{ fontWeight: "bold", flex: 1 }}>
@@ -185,7 +187,7 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
         {selectedClosure && (
           <>
             <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1, pr: 6 }}>
-              <WarningAmberIcon color="warning" />
+              <WarningAmberIcon color={statusColor(selectedClosure.status)} />
               <Box component="span" sx={{ flex: 1 }}>{selectedClosure.location}</Box>
               <IconButton
                 onClick={() => setSelectedClosure(null)}
@@ -202,12 +204,8 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
                   color={statusColor(selectedClosure.status)}
                   size="small"
                 />
-                {selectedClosure.type && (
-                  <Chip
-                    label={selectedClosure.type === "chain-control" ? "Chain control" : "Full closure"}
-                    size="small"
-                    variant="outlined"
-                  />
+                {selectedClosure.status === "Chains required" && (
+                  <Chip label="Chain control" size="small" variant="outlined" />
                 )}
                 {selectedClosure.route && (
                   <Chip label={selectedClosure.route} size="small" variant="outlined" />

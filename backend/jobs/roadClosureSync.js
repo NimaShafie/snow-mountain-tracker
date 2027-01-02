@@ -81,13 +81,14 @@ function nearestCoveredMountain(lat, lon) {
   return best && bestDist <= COVERAGE_RADIUS_M ? best : null;
 }
 
-// Map a chain-control status code to our two user-facing states, or null to
+// Map a chain-control status code to our three user-facing states, or null to
 // ignore it. R-0 means no controls; MIN/MAX/TTA/TS/TTSD apply only to trucks.
 // Malformed District 7 rows put a longitude in this field — it matches nothing
 // here, so it is ignored.
 function mapChainStatus(raw) {
   const s = asStr(raw).toUpperCase();
   if (s === "RC" || s === "ROAD CLOSED") return "Closed";
+  if (s === "HT") return "Traffic held"; // all traffic held at the checkpoint
   if (/^R-?[123]$/.test(s)) return "Chains required";
   return null;
 }
@@ -129,8 +130,8 @@ function routeNumber(route) {
 // share this key; two separate stretches of the same road do not. Null when
 // either name is missing — those records merge by proximity instead.
 function endNameKey(route, nameA, nameB) {
-  if (!nameA || !nameB) return null;
-  const pair = [nameA.toLowerCase(), nameB.toLowerCase()].sort();
+  const pair = [asStr(nameA).toLowerCase(), asStr(nameB).toLowerCase()].sort();
+  if (!pair[0] || pair[0] === pair[1]) return null;
   return `${routeNumber(route)}|${pair[0]}|${pair[1]}`;
 }
 
@@ -256,33 +257,34 @@ function parseChainControlRecords(json, fetchedAt) {
   return makeIdsUnique(out);
 }
 
-// Collapse records that describe the same thing onto one marker. A named closure
-// (both end points known) merges only with another record sharing its route and
-// unordered end-name pair — so both directions of one road become one, while two
-// separate stretches of the same road stay apart. Everything else merges by
-// route and proximity. Status is not part of the key: when "Closed" and "Chains
-// required" land on one spot we keep only "Closed" (point 5).
-function dedupeKey(r) {
-  if (r._endKey) return r._endKey;
+// Same route at the same spot (~1 km grid). Status is not part of the key.
+function spotKey(r) {
   return `${routeNumber(r.route)}|${r.lat.toFixed(2)}|${r.lon.toFixed(2)}`;
 }
 
-// Prefer a full closure over a chain-control row in a merge group; otherwise the
-// first-seen record wins. Closures are passed first, so order is deterministic.
-function preferRecord(current, candidate) {
-  if (current.status !== "Closed" && candidate.status === "Closed") return candidate;
-  return current;
+// The most restrictive status wins at one spot; on a tie the first record wins.
+const STATUS_RANK = { Closed: 3, "Traffic held": 2, "Chains required": 1 };
+const statusRank = (r) => STATUS_RANK[r.status] || 0;
+
+// Keep one record per key; records without a key are all kept.
+function mergeBy(records, keyOf) {
+  const byKey = new Map();
+  for (const r of records) {
+    const key = keyOf(r) || r;
+    const existing = byKey.get(key);
+    if (!existing || statusRank(r) > statusRank(existing)) byKey.set(key, r);
+  }
+  return Array.from(byKey.values());
 }
 
+// Two steps: first the two directions of one named closure, then everything at
+// one spot. Named closures need the second step too, or a closure that is also
+// in the chain-control feed is listed twice.
 function mergeFeeds(closureRecords, chainRecords) {
-  const byKey = new Map();
-  for (const r of [...asArray(closureRecords), ...asArray(chainRecords)]) {
-    const key = dedupeKey(r);
-    const existing = byKey.get(key);
-    byKey.set(key, existing ? preferRecord(existing, r) : r);
-  }
+  const all = [...asArray(closureRecords), ...asArray(chainRecords)];
+  const merged = mergeBy(mergeBy(all, (r) => r._endKey), spotKey);
   // Drop the internal merge key before the records are served.
-  return Array.from(byKey.values()).map((r) => {
+  return merged.map((r) => {
     const served = { ...r };
     delete served._endKey;
     return served;

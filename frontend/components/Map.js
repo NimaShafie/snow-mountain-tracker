@@ -16,6 +16,13 @@ const CALTRANS_COVERED = new Set([
 ]);
 const QUICKMAP_URL = "https://quickmap.dot.ca.gov/";
 
+// Popup heading by closure status (amber chain control vs red for the rest).
+const CLOSURE_HEADINGS = {
+  Closed: "⛔ Road closed",
+  "Traffic held": "✋ Traffic held",
+  "Chains required": "⛓️ Chain control",
+};
+
 const Map = ({ center, filters, onMountainHover, onMountainSelect, lockedMountain }) => {
   const mapContainer = useRef(null);
   const mapInstance = useRef(null);
@@ -189,7 +196,7 @@ const Map = ({ center, filters, onMountainHover, onMountainSelect, lockedMountai
       if (!closure.lat || !closure.lon || !mapInstance.current.loaded()) return;
 
       // Chain controls read differently from full closures: amber vs red.
-      const isChain = closure.type === "chain-control";
+      const isChain = closure.status === "Chains required";
       const accent = isChain ? "#b26a00" : "#c62828";
 
       const el = document.createElement("div");
@@ -207,7 +214,7 @@ const Map = ({ center, filters, onMountainHover, onMountainSelect, lockedMountai
 
       // Every value below comes from the Caltrans feeds, so escape each one —
       // Mapbox's setHTML injects this string as raw markup.
-      const heading = isChain ? "⛓️ Chain control" : "⛔ Full closure";
+      const heading = CLOSURE_HEADINGS[closure.status] || "⛔ Road closed";
       const routePrefix = closure.route ? `${escapeHtml(closure.route)} · ` : "";
       const updated = closure.updatedAt ? getTimeAgo(closure.updatedAt) : "";
 
