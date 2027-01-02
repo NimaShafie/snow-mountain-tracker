@@ -44,6 +44,17 @@ const asArray = (v) => (Array.isArray(v) ? v : []);
 const asStr = (v) => (v == null ? "" : String(v)).trim();
 const asNum = (v) => parseFloat(v);
 
+// Tidy a Caltrans location name. District 9 names trail a sign code behind a run
+// of underscores, e.g. "S Jct. 158 _ _ _ _ _ _ (20)34" or
+// "Lee Vining City Limits_ _ _ (20)23". Cut at the first underscore, collapse
+// repeated spaces and trim. Callers fall back to nearbyPlace when nothing is left.
+function cleanLocationName(raw) {
+  let name = asStr(raw);
+  const cut = name.indexOf("_");
+  if (cut !== -1) name = name.slice(0, cut);
+  return name.replace(/\s+/g, " ").trim();
+}
+
 // Skip records without a usable point. The Caltrans feeds occasionally carry
 // blanks, zeroes or (in some District 7 rows) garbage in place of a coordinate.
 function isValidCoord(lat, lon) {
@@ -97,15 +108,48 @@ function reopeningText(closure) {
   }
 }
 
-function closureDetails(closure, end) {
+function closureDetails(closure, endName) {
   let details = "Full closure";
   const work = asStr(closure.typeOfWork);
   if (work) details += ` — ${work}`;
-  const endName = asStr(end.endLocationName);
   if (endName) details += `; ends near ${endName}`;
   const reopening = reopeningText(closure);
   if (reopening) details += `; ${reopening}`;
   return details;
+}
+
+// Numeric part of a route designation, e.g. "SR-89" -> "89", so the same road
+// matches whether it carries an SR/US/I prefix or not.
+function routeNumber(route) {
+  return asStr(route).replace(/[^0-9]/g, "");
+}
+
+// Stable merge key for a closure whose two end points are named (point 4): the
+// route plus its two end names, order-independent. Both directions of one closure
+// share this key; two separate stretches of the same road do not. Null when
+// either name is missing — those records merge by proximity instead.
+function endNameKey(route, nameA, nameB) {
+  if (!nameA || !nameB) return null;
+  const pair = [nameA.toLowerCase(), nameB.toLowerCase()].sort();
+  return `${routeNumber(route)}|${pair[0]}|${pair[1]}`;
+}
+
+// Guarantee unique ids without reshuffling between refreshes: on a collision,
+// append the record's coordinates (distinct stretches differ there), then a
+// stable counter as a last resort. Feed order is stable, so ids are too.
+function makeIdsUnique(records) {
+  const seen = new Set();
+  for (const r of records) {
+    let id = r.id;
+    if (seen.has(id)) {
+      id = `${r.id}-${r.lat.toFixed(4)}-${r.lon.toFixed(4)}`;
+      let n = 2;
+      while (seen.has(id)) id = `${r.id}-${r.lat.toFixed(4)}-${r.lon.toFixed(4)}-${n++}`;
+    }
+    seen.add(id);
+    r.id = id;
+  }
+  return records;
 }
 
 // LCS feed: keep only started, un-ended, un-cancelled FULL closures on a
@@ -139,24 +183,30 @@ function parseClosureRecords(json, fetchedAt) {
     const near = nearestCoveredMountain(lat, lon);
     if (!near) continue;
 
+    // closureID repeats across records (T18CA, T173CA, T120AA each appear twice);
+    // lcs.index is unique per record. Fall back to closureID plus coordinates.
     const closureId =
-      asStr(closure.closureID) || asStr(closure.index) || `${route}-${lat.toFixed(4)}-${lon.toFixed(4)}`;
+      asStr(lcs.index) || `${asStr(closure.closureID)}-${lat.toFixed(4)}-${lon.toFixed(4)}`;
+
+    const beginName = cleanLocationName(begin.beginLocationName);
+    const endName = cleanLocationName(end.endLocationName);
 
     out.push({
       id: `caltrans-lcs-${closureId}`,
-      location: asStr(begin.beginLocationName) || `near ${near.name}`,
+      location: beginName || `near ${near.name}`,
       lat,
       lon,
       status: "Closed",
-      details: closureDetails(closure, end),
+      details: closureDetails(closure, endName),
       source: QUICKMAP_URL,
       route,
       type: "closure",
       mountain: near.name,
       updatedAt,
+      _endKey: endNameKey(route, beginName, endName),
     });
   }
-  return out;
+  return makeIdsUnique(out);
 }
 
 // CC feed: keep only in-service road-closed / chains-required controls. Records
@@ -181,11 +231,16 @@ function parseChainControlRecords(json, fetchedAt) {
     const near = nearestCoveredMountain(lat, lon);
     if (!near) continue;
 
-    const route = asStr(cc.route);
+    // route and locationName live inside cc.location, not on cc itself.
+    const route = asStr(location.route);
+    const name = cleanLocationName(location.locationName) || cleanLocationName(location.nearbyPlace);
+
+    // cc.index is unique per record; fall back to route plus coordinates.
+    const ccId = asStr(cc.index) || `${route || "rt"}-${lat.toFixed(4)}-${lon.toFixed(4)}`;
 
     out.push({
-      id: `caltrans-cc-${route || "rt"}-${lat.toFixed(4)}-${lon.toFixed(4)}`,
-      location: asStr(cc.locationName) || `near ${near.name}`,
+      id: `caltrans-cc-${ccId}`,
+      location: name || `near ${near.name}`,
       lat,
       lon,
       status,
@@ -195,26 +250,43 @@ function parseChainControlRecords(json, fetchedAt) {
       type: "chain-control",
       mountain: near.name,
       updatedAt,
+      _endKey: null,
     });
   }
-  return out;
+  return makeIdsUnique(out);
 }
 
-// Collapse records that describe the same thing — both directions of one road,
-// or the same closure appearing in both feeds — onto one marker. Closures are
-// listed first so a full closure wins over a duplicate chain-control row.
+// Collapse records that describe the same thing onto one marker. A named closure
+// (both end points known) merges only with another record sharing its route and
+// unordered end-name pair — so both directions of one road become one, while two
+// separate stretches of the same road stay apart. Everything else merges by
+// route and proximity. Status is not part of the key: when "Closed" and "Chains
+// required" land on one spot we keep only "Closed" (point 5).
 function dedupeKey(r) {
-  const routeNum = asStr(r.route).replace(/[^0-9]/g, "");
-  return `${routeNum}|${r.status}|${r.lat.toFixed(2)}|${r.lon.toFixed(2)}`;
+  if (r._endKey) return r._endKey;
+  return `${routeNumber(r.route)}|${r.lat.toFixed(2)}|${r.lon.toFixed(2)}`;
+}
+
+// Prefer a full closure over a chain-control row in a merge group; otherwise the
+// first-seen record wins. Closures are passed first, so order is deterministic.
+function preferRecord(current, candidate) {
+  if (current.status !== "Closed" && candidate.status === "Closed") return candidate;
+  return current;
 }
 
 function mergeFeeds(closureRecords, chainRecords) {
   const byKey = new Map();
   for (const r of [...asArray(closureRecords), ...asArray(chainRecords)]) {
     const key = dedupeKey(r);
-    if (!byKey.has(key)) byKey.set(key, r);
+    const existing = byKey.get(key);
+    byKey.set(key, existing ? preferRecord(existing, r) : r);
   }
-  return Array.from(byKey.values());
+  // Drop the internal merge key before the records are served.
+  return Array.from(byKey.values()).map((r) => {
+    const served = { ...r };
+    delete served._endKey;
+    return served;
+  });
 }
 
 function emptyFeed() {
@@ -402,6 +474,8 @@ module.exports = {
   parseChainControlRecords,
   mergeFeeds,
   mapChainStatus,
+  cleanLocationName,
+  makeIdsUnique,
   nearestCoveredMountain,
   applyStaleDrop,
   buildServed,

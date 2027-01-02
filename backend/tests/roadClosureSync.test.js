@@ -12,6 +12,8 @@ const {
   mergeFeeds,
   mapChainStatus,
   buildServed,
+  cleanLocationName,
+  makeIdsUnique,
 } = roadClosureSync;
 
 // --- small fixtures ----------------------------------------------------------
@@ -24,6 +26,7 @@ const LCS_JSON = {
     // the backend passes values through verbatim (the frontend escapes them).
     {
       lcs: {
+        index: "T1CA",
         closure: {
           closureID: "C1",
           typeOfClosure: "Full",
@@ -146,25 +149,71 @@ const LCS_JSON = {
   ],
 };
 
-// CC records live under data[].cc.
+// CC records live under data[].cc. Route and locationName live inside
+// cc.location (alongside the coordinates), not on cc itself — see the real
+// record in parseChainControlRecords's doc comment.
 const CC_JSON = {
   data: [
     // kept: road closed near Big Bear
-    { cc: { inService: "true", route: "SR-18", locationName: "Big Bear Dam", location: { latitude: "34.2470", longitude: "-116.9100" }, statusData: { status: "RC", statusDescription: "Road closed" } } },
+    { cc: { index: "8-SBD-18-40.0-W-100", inService: "true", location: { route: "SR-18", locationName: "Big Bear Dam", nearbyPlace: "Big Bear Lake", latitude: "34.2470", longitude: "-116.9100" }, statusData: { status: "RC", statusDescription: "Road closed" } } },
     // kept: chains required near Mammoth
-    { cc: { inService: "true", route: "US-395", locationName: "Crestview", location: { latitude: "37.6500", longitude: "-118.9000" }, statusData: { status: "R-2", statusDescription: "Chains, except 4WD w/ snow tires" } } },
+    { cc: { index: "9-MNO-395-60.0-N-100", inService: "true", location: { route: "US-395", locationName: "Crestview", nearbyPlace: "Mammoth Lakes", latitude: "37.6500", longitude: "-118.9000" }, statusData: { status: "R-2", statusDescription: "Chains, except 4WD w/ snow tires" } } },
     // ignored: R-0 (no controls)
-    { cc: { inService: "true", route: "SR-203", location: { latitude: "37.6300", longitude: "-119.0000" }, statusData: { status: "R-0" } } },
+    { cc: { index: "10-MNO-203-0.0-E-100", inService: "true", location: { route: "SR-203", latitude: "37.6300", longitude: "-119.0000" }, statusData: { status: "R-0" } } },
     // ignored: truck-only control
-    { cc: { inService: "true", route: "SR-203", location: { latitude: "37.6310", longitude: "-119.0010" }, statusData: { status: "MAX" } } },
+    { cc: { index: "10-MNO-203-1.0-E-100", inService: "true", location: { route: "SR-203", latitude: "37.6310", longitude: "-119.0010" }, statusData: { status: "MAX" } } },
     // ignored: not in service
-    { cc: { inService: "false", route: "SR-18", location: { latitude: "34.2460", longitude: "-116.9110" }, statusData: { status: "R-1" } } },
+    { cc: { index: "8-SBD-18-39.0-W-100", inService: "false", location: { route: "SR-18", latitude: "34.2460", longitude: "-116.9110" }, statusData: { status: "R-1" } } },
     // ignored: malformed District 7 row — a longitude in the status field
-    { cc: { inService: "true", route: "SR-2", locationName: "Baldy", location: { latitude: "34.2701", longitude: "-117.6220" }, statusData: { status: "-118.1234" } } },
+    { cc: { index: "7-LA-2-50.0-N-100", inService: "true", location: { route: "SR-2", locationName: "Baldy", latitude: "34.2701", longitude: "-117.6220" }, statusData: { status: "-118.1234" } } },
     // ignored: missing coordinates
-    { cc: { inService: "true", route: "SR-18", location: { latitude: "", longitude: "" }, statusData: { status: "R-1" } } },
+    { cc: { index: "8-SBD-18-38.0-W-100", inService: "true", location: { route: "SR-18", latitude: "", longitude: "" }, statusData: { status: "R-1" } } },
     // ignored: far from every covered mountain (Redding)
-    { cc: { inService: "true", route: "I-5", location: { latitude: "40.5865", longitude: "-122.3917" }, statusData: { status: "RC" } } },
+    { cc: { index: "2-SHA-5-1.0-N-100", inService: "true", location: { route: "I-5", latitude: "40.5865", longitude: "-122.3917" }, statusData: { status: "RC" } } },
+  ],
+};
+
+// SR-173 near Lake Arrowhead (within Big Bear's coverage) as two full closures —
+// one per direction. The two records carry the same end points in opposite order
+// and begin at different coordinates, so only the end-name pair merges them.
+const SR173_BOTH_DIRECTIONS = {
+  data: [
+    {
+      lcs: {
+        index: "T173CA",
+        closure: { closureID: "T173CA", typeOfClosure: "Full", facility: "Conventional Hwy", code1097: { isCode1097: "true" }, code1098: { isCode1098: "false" }, code1022: { isCode1022: "false" } },
+        location: { begin: { beginRoute: "SR-173", beginLatitude: "34.2500", beginLongitude: "-117.1900", beginLocationName: "Route 138" }, end: { endLocationName: "Lake Arrowhead Rd" } },
+      },
+    },
+    {
+      lcs: {
+        index: "T173CB",
+        // same closureID as the first direction, different index
+        closure: { closureID: "T173CA", typeOfClosure: "Full", facility: "Conventional Hwy", code1097: { isCode1097: "true" }, code1098: { isCode1098: "false" }, code1022: { isCode1022: "false" } },
+        location: { begin: { beginRoute: "SR-173", beginLatitude: "34.2600", beginLongitude: "-117.2000", beginLocationName: "Lake Arrowhead Rd" }, end: { endLocationName: "Route 138" } },
+      },
+    },
+  ],
+};
+
+// Two genuinely separate stretches of SR-120 (near Mammoth) that share the single
+// closureID T120AA. Different end-name pairs — they must stay two markers.
+const SR120_TWO_STRETCHES = {
+  data: [
+    {
+      lcs: {
+        index: "T120AA-1",
+        closure: { closureID: "T120AA", typeOfClosure: "Full", facility: "Conventional Hwy", code1097: { isCode1097: "true" }, code1098: { isCode1098: "false" }, code1022: { isCode1022: "false" } },
+        location: { begin: { beginRoute: "SR-120", beginLatitude: "37.7000", beginLongitude: "-119.1000", beginLocationName: "Tioga Pass" }, end: { endLocationName: "Tuolumne Meadows" } },
+      },
+    },
+    {
+      lcs: {
+        index: "T120AA-2",
+        closure: { closureID: "T120AA", typeOfClosure: "Full", facility: "Conventional Hwy", code1097: { isCode1097: "true" }, code1098: { isCode1098: "false" }, code1022: { isCode1022: "false" } },
+        location: { begin: { beginRoute: "SR-120", beginLatitude: "37.7200", beginLongitude: "-119.1200", beginLocationName: "Crane Flat" }, end: { endLocationName: "Big Oak Flat" } },
+      },
+    },
   ],
 };
 
@@ -177,7 +226,8 @@ test("parseClosureRecords: keeps only started full closures; drops planned/ended
 
   assert.strictEqual(recs.length, 1);
   const r = recs[0];
-  assert.strictEqual(r.id, "caltrans-lcs-C1");
+  // id comes from lcs.index, not closure.closureID (which repeats across records).
+  assert.strictEqual(r.id, "caltrans-lcs-T1CA");
   assert.strictEqual(r.status, "Closed");
   assert.strictEqual(r.type, "closure");
   assert.strictEqual(r.mountain, "Mammoth Mountain");
@@ -212,11 +262,109 @@ test("parseChainControlRecords: keeps in-service RC/R-x near a mountain; skips t
   const closed = recs.find((r) => r.status === "Closed");
   assert.strictEqual(closed.mountain, "Big Bear Mountain");
   assert.strictEqual(closed.type, "chain-control");
+  // route and locationName are read from cc.location, not from cc itself.
   assert.strictEqual(closed.route, "SR-18");
+  assert.strictEqual(closed.location, "Big Bear Dam");
+  // id is built from cc.index, not coordinates.
+  assert.strictEqual(closed.id, "caltrans-cc-8-SBD-18-40.0-W-100");
 
   const chains = recs.find((r) => r.status === "Chains required");
   assert.strictEqual(chains.mountain, "Mammoth Mountain");
+  assert.strictEqual(chains.route, "US-395");
+  assert.strictEqual(chains.location, "Crestview");
   assert.strictEqual(chains.source, "https://quickmap.dot.ca.gov/");
+});
+
+// --- point 1: every record carries a route and a name (read from cc.location) -
+
+test("parseChainControlRecords: reads route and name from cc.location, never leaves them blank", () => {
+  const recs = parseChainControlRecords(CC_JSON, FETCHED_AT);
+  for (const r of recs) {
+    assert.ok(r.route, `expected a route on ${r.id}`);
+    assert.ok(r.location, `expected a name on ${r.id}`);
+  }
+});
+
+// --- point 2: location-name cleanup ------------------------------------------
+
+test("cleanLocationName: cuts the District 9 sign code, collapses spaces, trims", () => {
+  assert.strictEqual(cleanLocationName("S Jct. 158 _ _ _ _ _ _ (20)34"), "S Jct. 158");
+  assert.strictEqual(cleanLocationName("Lee Vining City Limits_ _ _ (20)23"), "Lee Vining City Limits");
+  assert.strictEqual(cleanLocationName("  Twin   Lakes  "), "Twin Lakes");
+  assert.strictEqual(cleanLocationName("_ _ _ (20)23"), ""); // nothing left -> caller uses nearbyPlace
+  assert.strictEqual(cleanLocationName(undefined), "");
+});
+
+test("parseChainControlRecords: cleans sign codes and falls back to nearbyPlace when empty", () => {
+  const json = {
+    data: [
+      // name carries a sign code after the underscores
+      { cc: { index: "9-MNO-158-1.0-N-1", inService: "true", location: { route: "SR-158", locationName: "S Jct. 158 _ _ _ _ _ _ (20)34", nearbyPlace: "June Lake", latitude: "37.6400", longitude: "-119.0400" }, statusData: { status: "RC" } } },
+      // name is only a sign code -> fall back to nearbyPlace
+      { cc: { index: "9-MNO-395-2.0-N-1", inService: "true", location: { route: "US-395", locationName: "_ _ _ (20)23", nearbyPlace: "Lee Vining", latitude: "37.9560", longitude: "-119.1180" }, statusData: { status: "R-1" } } },
+    ],
+  };
+
+  const recs = parseChainControlRecords(json, FETCHED_AT);
+  assert.strictEqual(recs.length, 2);
+  const byRoute = Object.fromEntries(recs.map((r) => [r.route, r]));
+  assert.strictEqual(byRoute["SR-158"].location, "S Jct. 158");
+  assert.strictEqual(byRoute["US-395"].location, "Lee Vining");
+  for (const r of recs) assert.ok(!r.location.includes("_ _"), `name still has a sign code: ${r.location}`);
+});
+
+// --- point 3: stable, unique ids ---------------------------------------------
+
+test("parseClosureRecords: uses lcs.index so records that share a closureID stay distinct", () => {
+  const recs = parseClosureRecords(SR120_TWO_STRETCHES, FETCHED_AT);
+  assert.strictEqual(recs.length, 2);
+  const ids = recs.map((r) => r.id);
+  assert.strictEqual(new Set(ids).size, 2, "two stretches sharing closureID T120AA must get distinct ids");
+  assert.deepStrictEqual(ids.sort(), ["caltrans-lcs-T120AA-1", "caltrans-lcs-T120AA-2"]);
+});
+
+test("makeIdsUnique: breaks ties deterministically and leaves distinct ids untouched", () => {
+  const dup = [
+    { id: "x", lat: 37.6, lon: -119.0 },
+    { id: "x", lat: 37.7, lon: -119.1 },
+    { id: "x", lat: 37.7, lon: -119.1 }, // same id and coords -> counter suffix
+    { id: "y", lat: 34.2, lon: -116.9 },
+  ];
+  const out = makeIdsUnique(dup);
+  const ids = out.map((r) => r.id);
+  assert.strictEqual(new Set(ids).size, ids.length, "all ids unique");
+  assert.deepStrictEqual(ids, ["x", "x-37.7000--119.1000", "x-37.7000--119.1000-2", "y"]);
+});
+
+// --- point 4: merge both directions; keep separate stretches apart ------------
+
+test("mergeFeeds: collapses the two directions of one closure by route and end names", () => {
+  const recs = parseClosureRecords(SR173_BOTH_DIRECTIONS, FETCHED_AT);
+  assert.strictEqual(recs.length, 2, "both directions parse as two records");
+
+  const merged = mergeFeeds(recs, []);
+  assert.strictEqual(merged.length, 1, "opposite directions of SR-173 merge into one");
+  assert.strictEqual(merged[0].route, "SR-173");
+  assert.ok(!("_endKey" in merged[0]), "internal merge key is stripped before serving");
+});
+
+test("mergeFeeds: keeps two separate stretches of a road that only share a closureID", () => {
+  const recs = parseClosureRecords(SR120_TWO_STRETCHES, FETCHED_AT);
+  const merged = mergeFeeds(recs, []);
+  assert.strictEqual(merged.length, 2, "distinct SR-120 stretches must not merge");
+});
+
+// --- point 5: Closed wins over Chains required at the same spot ---------------
+
+test("mergeFeeds: when a spot has both Closed and Chains required, only Closed is shown", () => {
+  // Same route and spot, opposite directions, both from the chain-control feed.
+  const chainRecs = [
+    { id: "caltrans-cc-chains", route: "SR-18", status: "Chains required", lat: 34.2405, lon: -116.9312, type: "chain-control", mountain: "Big Bear Mountain", _endKey: null },
+    { id: "caltrans-cc-closed", route: "SR-18", status: "Closed", lat: 34.2406, lon: -116.9313, type: "chain-control", mountain: "Big Bear Mountain", _endKey: null },
+  ];
+  const merged = mergeFeeds([], chainRecs);
+  assert.strictEqual(merged.length, 1);
+  assert.strictEqual(merged[0].status, "Closed", "Closed wins even when it is listed second");
 });
 
 // --- merge / dedupe ----------------------------------------------------------
