@@ -13,6 +13,7 @@ import EmailIcon from '@mui/icons-material/Email';
 import LockIcon from '@mui/icons-material/Lock';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import Turnstile, { TURNSTILE_ENABLED } from '../Turnstile';
 
 const RegisterModal = ({ onClose, onSwitchToLogin }) => {
   const theme = useTheme();
@@ -26,6 +27,7 @@ const RegisterModal = ({ onClose, onSwitchToLogin }) => {
   const [loading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState(null);
   const [checkingEmail, setCheckingEmail] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState(null);
 
   const handleChange = (e) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -69,13 +71,19 @@ const RegisterModal = ({ onClose, onSwitchToLogin }) => {
       return;
     }
 
+    if (TURNSTILE_ENABLED && !captchaToken) {
+      toast.error("⚠️ Please complete the captcha.");
+      return;
+    }
+
     try {
       setLoading(true);
-      console.log("📤 Registering user with data:", formData);
 
-      const res = await axios.post(`${process.env.NEXT_PUBLIC_API_BASE}/auth/register`, formData, {
-        headers: { 'Content-Type': 'application/json' }
-      });
+      const res = await axios.post(
+        `${process.env.NEXT_PUBLIC_API_BASE}/auth/register`,
+        { ...formData, captchaToken },
+        { headers: { 'Content-Type': 'application/json' } }
+      );
 
       toast.success(res.data.message || "🎉 Registered! Check your inbox.");
       onClose();
@@ -169,6 +177,8 @@ const RegisterModal = ({ onClose, onSwitchToLogin }) => {
         <Typography variant="body2" sx={{ mt: 2 }}>
           Password must be at least 8 characters and include a symbol and number.
         </Typography>
+
+        <Turnstile onVerify={setCaptchaToken} />
 
         <Divider sx={{ my: 3 }} />
         <Typography variant="body1" align="center">

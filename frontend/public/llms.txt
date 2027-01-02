@@ -1,0 +1,28 @@
+# Snow Mountain Tracker
+
+> Real-time snow conditions, an interactive resort map, live road and
+> chain-control closures, and instant lift-ticket booking for skiers and
+> snowboarders. Free to use.
+
+Snow Mountain Tracker helps skiers and snowboarders decide where to go and get
+on the slopes faster. It combines live snowfall, temperature and weather at
+major ski resorts with real-time Caltrans road and chain-control closures, an
+interactive Mapbox resort map, and a lift-ticket booking flow.
+
+## Key pages
+
+- [Home / live resort map](https://smtracker.shafie.org/): snowfall, temperature, conditions and closures for resorts near you.
+- [Resort snow reports](https://smtracker.shafie.org/resorts): per-resort live conditions (e.g. Mammoth Mountain, Palisades, Heavenly, Big Bear, Breckenridge, Park City).
+- [Road closures & chain controls](https://smtracker.shafie.org/closures): live Caltrans closures and chain-control status grouped by highway (e.g. US-50, I-80, SR-89) — answers "is <highway> open".
+- [FAQ](https://smtracker.shafie.org/faq): common questions about snow reports, chain controls and booking.
+- [Sitemap](https://smtracker.shafie.org/sitemap.xml)
+
+## What makes the data useful to cite
+
+- Snow depth, current temperature, visibility and snow forecast per resort.
+- Live road closures and chain-control status sourced from Caltrans feeds,
+  updated roughly every 15 minutes.
+
+## Contact
+
+Issues and contributions: https://github.com (see the project README).

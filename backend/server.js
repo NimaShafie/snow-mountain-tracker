@@ -26,17 +26,32 @@ app.use(cors({
   origin: process.env.FRONTEND_BASE_URL,
   credentials: true
 }));
-app.use(express.json());
+// Cap request bodies so a single client can't exhaust memory with a huge
+// payload — every endpoint here takes small JSON objects.
+app.use(express.json({ limit: '10kb' }));
 app.use(cookieParser());
 
-// Throttle auth endpoints to slow brute-force / credential-stuffing attempts.
-const authLimiter = rateLimit({
+// A generous catch-all limiter so the public, unauthenticated endpoints
+// (/mountains, /road-closures) can't be hammered or scraped for free.
+const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100,
+  max: 600,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: 'Too many requests, please try again later.' }
 });
+
+// A tighter limiter for the auth surface as a whole; the login/register routes
+// add their own per-IP+email throttles on top of this (see routes/auth/*).
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 50,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many requests, please try again later.' }
+});
+
+app.use('/api', globalLimiter);
 
 // Mount routes
 app.use('/api/mountains', mountainsRoutes);

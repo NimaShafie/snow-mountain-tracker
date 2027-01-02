@@ -1,26 +1,33 @@
 const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 
-console.log("✅ register.js loaded — BACKEND_BASE_URL =", process.env.BACKEND_BASE_URL);
-
 const express = require("express");
 const router = express.Router();
 const db = require("../../models/database");
 const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const transporter = require("../../utils/mailer");
+const logger = require("../../utils/logger");
+const { ValidationError, requireString, requireEmail, requirePassword } = require("../../utils/validate");
+const { registerLimiter } = require("../../middleware/authLimiters");
+const verifyCaptcha = require("../../middleware/captcha");
 
+logger.info("register.js loaded — BACKEND_BASE_URL =", process.env.BACKEND_BASE_URL);
 
 const FROM_ADDRESS = `"SnowMT Team" <no.reply.at.snow.mountain.tracker@gmail.com>`;
 
-router.post("/", async (req, res) => {
-  const { name, email, password, confirmPassword } = req.body;
-
-  if (!name || !email || !password || !confirmPassword) {
-    return res.status(400).json({ message: "All fields are required" });
-  }
-  if (password !== confirmPassword) {
-    return res.status(400).json({ message: "Passwords do not match" });
+router.post("/", registerLimiter, verifyCaptcha, async (req, res) => {
+  let email, password;
+  try {
+    requireString(req.body.name, "Name", { max: 100 });
+    email = requireEmail(req.body.email);
+    password = requirePassword(req.body.password);
+    if (req.body.password !== req.body.confirmPassword) {
+      return res.status(400).json({ message: "Passwords do not match" });
+    }
+  } catch (err) {
+    if (err instanceof ValidationError) return res.status(400).json({ message: err.message });
+    throw err;
   }
 
   try {
@@ -56,9 +63,10 @@ router.post("/", async (req, res) => {
       `
     });
 
+    logger.info("Registration success", { email, ip: req.ip });
     res.status(201).json({ message: "Registration successful. Please check your email to verify." });
   } catch (err) {
-    console.error("🔥 Registration error:", err);
+    logger.error("Registration error:", err.message);
     res.status(500).json({ message: "Internal error" });
   }
 });

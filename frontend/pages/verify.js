@@ -5,6 +5,7 @@ import { CircularProgress, Typography, Box, Paper } from "@mui/material";
 import { useAuth } from "../context/AuthContext";
 import confetti from "canvas-confetti";
 import { useModalStore } from "../store/useModalStore";
+import Seo from "../components/Seo";
 
 export default function VerifyPage() {
   const router = useRouter();
@@ -73,6 +74,7 @@ export default function VerifyPage() {
 
   return (
     <Box minHeight="60vh" display="flex" alignItems="center" justifyContent="center">
+      <Seo title="Verify Email" path="/verify" noindex />
       <Paper sx={{ p: 4, textAlign: "center" }}>
         {status === "loading" && (
           <>

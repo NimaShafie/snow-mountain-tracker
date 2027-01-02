@@ -3,17 +3,24 @@ const express = require("express");
 const router = express.Router();
 const db = require("../models/database");
 const requireAuth = require("../middleware/auth");
+const { ValidationError, requireId, requireIsoDate, requireEnum } = require("../utils/validate");
 
 const DATABASE_ENABLED = process.env.DATABASE_ENABLED === "true";
 const MAX = 100;
+const SLOTS = ["AM", "PM"];
 
 // POST /booking — create booking and prevent duplicates
 router.post("/", requireAuth, async (req, res) => {
   const user_id = req.user.user_id; // derived from the verified token, never the client body
-  const { lift_id, reservation_date, slot } = req.body;
 
-  if (!lift_id || !reservation_date || !slot) {
-    return res.status(400).json({ message: "Missing required booking fields." });
+  let lift_id, reservation_date, slot;
+  try {
+    lift_id = requireId(req.body.lift_id, "lift_id");
+    reservation_date = requireIsoDate(req.body.reservation_date, "reservation_date");
+    slot = requireEnum(req.body.slot, "slot", SLOTS);
+  } catch (err) {
+    if (err instanceof ValidationError) return res.status(400).json({ message: err.message });
+    throw err;
   }
 
   // Mock mode (no MySQL): return the QR stub without persisting, so the
@@ -56,10 +63,13 @@ router.post("/", requireAuth, async (req, res) => {
 
 // GET /booking/availability
 router.get("/availability", async (req, res) => {
-  const { lift_id, reservation_date } = req.query;
-
-  if (!lift_id || !reservation_date) {
-    return res.status(400).json({ message: "Missing lift_id or reservation_date" });
+  let lift_id, reservation_date;
+  try {
+    lift_id = requireId(req.query.lift_id, "lift_id");
+    reservation_date = requireIsoDate(req.query.reservation_date, "reservation_date");
+  } catch (err) {
+    if (err instanceof ValidationError) return res.status(400).json({ message: err.message });
+    throw err;
   }
 
   // Mock mode (no MySQL): every slot is wide open so the booking UI is usable.

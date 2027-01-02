@@ -1,8 +1,11 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../../models/database");
+const { emailCheckLimiter } = require("../../middleware/authLimiters");
 
-router.get("/", async (req, res) => {
+// This endpoint inherently reveals whether an account exists, so it's rate
+// limited hard (see authLimiters) to blunt bulk email-enumeration probing.
+router.get("/", emailCheckLimiter, async (req, res) => {
   const { email } = req.query;
   if (!email) return res.status(400).json({ exists: false });
 

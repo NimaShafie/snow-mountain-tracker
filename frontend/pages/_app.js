@@ -33,14 +33,14 @@ export default function MyApp({ Component, pageProps }) {
       <AuthProvider>
         <NotificationProvider>
           <CssBaseline />
-          {/* ✅ Umami Analytics Script * (commented out for now) */}
-          {/*<Script
+          {/* Umami analytics — privacy-friendly, cookieless. */}
+          <Script
             async
             defer
             data-website-id="2f1331ac-2d82-4bac-af73-6eff5315c274"
             src="https://smtracker.shafie.org:444/script.js"
             strategy="afterInteractive"
-          />*/}
+          />
           <ErrorBoundary fallback={<p>⚠️ Something went wrong. Please refresh.</p>}>
             <Component {...pageProps} />
           </ErrorBoundary>

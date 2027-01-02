@@ -19,6 +19,8 @@ import Snowfall from "../components/Snowfall";
 import { useModalStore } from "../store/useModalStore";
 import { useRouter } from "next/router";
 import SearchBarWithAlerts from "../components/SearchBarWithAlerts";
+import Seo from "../components/Seo";
+import { SITE, absoluteUrl } from "../lib/site";
 
 const Map = dynamic(() => import("../components/Map"), {
     ssr: false,
@@ -144,9 +146,32 @@ const Home = () => {
     <Box sx={{ minHeight: "100dvh", display: "flex", flexDirection: "column", position: "relative", zIndex: 1, overflowX: "hidden", backgroundColor: "transparent", pb: { xs: "calc(56px + env(safe-area-inset-bottom))", md: "40px" } }}>
       <Snowfall />
       <Head>
-        <title>Snow Mountain Tracker</title>
         <link rel="icon" href="/logo/smt-logo.png" />
       </Head>
+      <Seo
+        title="Live Snow Reports, Resort Map & Lift Tickets"
+        description="Check real-time snowfall, temperature and conditions at ski resorts near you, see live road and chain-control closures, and book lift tickets in minutes."
+        path="/"
+        jsonLd={[
+          {
+            "@context": "https://schema.org",
+            "@type": "WebApplication",
+            name: SITE.name,
+            url: SITE.url,
+            applicationCategory: "TravelApplication",
+            operatingSystem: "Web",
+            description: SITE.description,
+            offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+          },
+          {
+            "@context": "https://schema.org",
+            "@type": "Organization",
+            name: SITE.name,
+            url: SITE.url,
+            logo: absoluteUrl(SITE.ogImage),
+          },
+        ]}
+      />
 
       {/* HEADER */}
       <Box
