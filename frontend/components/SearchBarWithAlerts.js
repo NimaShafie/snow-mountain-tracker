@@ -114,10 +114,10 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
         ) : roadClosures.length === 0 ? (
           <Typography variant="body2" color="text.secondary">No alerts found.</Typography>
         ) : (
-          // Scrollable list: shows ~2-3 closures at a time, scroll for the rest.
+          // Scrollable list: shows ~2 closures at a time, scroll for the rest.
           // A fixed maxHeight keeps this block from dictating its own height and
-          // breaking the row layout with the search column.
-          <Box sx={{ maxHeight: 150, overflowY: "auto", pr: 0.5 }}>
+          // stretching the search column next to it.
+          <Box sx={{ maxHeight: 100, overflowY: "auto", pr: 0.5 }}>
             {roadClosures.map((alert, i) => (
               <Box
                 key={alert.id || i}
