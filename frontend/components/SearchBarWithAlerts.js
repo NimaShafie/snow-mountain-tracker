@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Box, TextField, Button, IconButton, Paper, Typography, CircularProgress,
   Dialog, DialogTitle, DialogContent, DialogActions, Chip, Divider, Link
@@ -6,7 +6,6 @@ import {
 import SearchIcon from "@mui/icons-material/Search";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
-import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
@@ -33,10 +32,8 @@ const statusColor = (status) => {
 const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
   const [searchQuery, setSearchQuery] = useState("");
   const [roadClosures, setRoadClosures] = useState([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [selectedClosure, setSelectedClosure] = useState(null);
-  const intervalRef = useRef(null);
 
   const handleSearch = () => {
     if (searchQuery.trim()) onSearch(searchQuery);
@@ -69,26 +66,6 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
   
     return () => clearInterval(interval);
   }, []);
-
-  useEffect(() => {
-    if (roadClosures.length <= 2) return;
-
-    intervalRef.current = setInterval(() => {
-      setCurrentIndex(prev => (prev + 2) % roadClosures.length);
-    }, 3000);
-
-    return () => clearInterval(intervalRef.current);
-  }, [roadClosures]);
-
-  const handleNext = () => {
-    setCurrentIndex((prev) => (prev + 2) % roadClosures.length);
-  };
-
-  const handlePrev = () => {
-    setCurrentIndex((prev) => (prev - 2 + roadClosures.length) % roadClosures.length);
-  };
-
-  const visibleClosures = roadClosures.slice(currentIndex, currentIndex + 2);
 
   // Newest feed timestamp across all records, for the "Updated …" line.
   const latestUpdate = roadClosures.reduce((max, c) => {
@@ -137,8 +114,11 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
         ) : roadClosures.length === 0 ? (
           <Typography variant="body2" color="text.secondary">No alerts found.</Typography>
         ) : (
-          <>
-            {visibleClosures.map((alert, i) => (
+          // Scrollable list: shows ~2-3 closures at a time, scroll for the rest.
+          // A fixed maxHeight keeps this block from dictating its own height and
+          // breaking the row layout with the search column.
+          <Box sx={{ maxHeight: 150, overflowY: "auto", pr: 0.5 }}>
+            {roadClosures.map((alert, i) => (
               <Box
                 key={alert.id || i}
                 onClick={() => setSelectedClosure(alert)}
@@ -178,14 +158,7 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
                 <ChevronRightIcon fontSize="small" color="action" />
               </Box>
             ))}
-
-            {roadClosures.length > 2 && (
-              <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 1 }}>
-                <IconButton onClick={handlePrev} size="small"><ChevronLeftIcon /></IconButton>
-                <IconButton onClick={handleNext} size="small"><ChevronRightIcon /></IconButton>
-              </Box>
-            )}
-          </>
+          </Box>
         )}
 
         <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
