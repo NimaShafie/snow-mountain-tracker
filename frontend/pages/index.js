@@ -221,11 +221,9 @@ const Home = () => {
             maxWidth: { xs: "100%", md: 360 },
             height: {
               xs: "auto",
-              md: "calc(60vh + 160px)",
-              "@media (min-width:900px) and (max-width:1920px)": {
-                height: "calc(60vh + 195px)"
-              }
+              md: "60vh",
             },
+            minHeight: { md: 360 },
             p: 2,
             borderRadius: 2,
             boxShadow: 3,
@@ -273,7 +271,6 @@ const Home = () => {
 
           {/* MAP AND FILTER */}
           <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column", width: { xs: "100%", md: "auto" }, minWidth: { xs: 0, md: 700 } }}>
-            <SearchBarWithAlerts />
             <Box sx={{ height: { xs: "65dvh", md: "60vh" }, minHeight: 360, borderRadius: 1, boxShadow: 8, position: "relative", display: "flex", flexDirection: "column" }}>
               <MountainFilter filters={filters} setFilters={setFilters} />
               <Box sx={{ flex: 1, minHeight: 0 }}>
@@ -287,6 +284,11 @@ const Home = () => {
               </Box>
             </Box>
           </Box>
+        </Box>
+
+        {/* ROAD CLOSURES */}
+        <Box sx={{ mt: 2.5 }}>
+          <SearchBarWithAlerts />
         </Box>
 
         {/* BOOKING & CALENDAR */}
