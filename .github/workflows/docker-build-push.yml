@@ -35,14 +35,14 @@ jobs:
           exit 1
 
       - name: Build and push smt_frontend
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./frontend
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/smt_frontend:latest
 
       - name: Build and push smt_backend
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           push: true
