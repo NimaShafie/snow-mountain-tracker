@@ -24,7 +24,7 @@
         "jsonwebtoken": "^9.0.2",
         "mysql2": "^3.12.0",
         "node-cache": "^5.1.2",
-        "nodemailer": "^10.6.7",
+        "nodemailer": "^11.4.1",
         "qrcode": "^1.5.4"
     },
     "devDependencies": {
