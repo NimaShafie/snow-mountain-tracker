@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Box, Button, IconButton, Paper, Typography, CircularProgress,
   Dialog, DialogTitle, DialogContent, DialogActions, Chip, Divider, Link
@@ -7,9 +7,24 @@ import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
+import MyLocationIcon from "@mui/icons-material/MyLocation";
 import { getTimeAgo } from "../utils/dateHelpers";
 
 const QUICKMAP_URL = "https://quickmap.dot.ca.gov/";
+
+// Great-circle distance in miles between two {lat, lon} points.
+const distanceMiles = (a, b) => {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const R = 3958.8; // Earth radius in miles
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lon - a.lon);
+  const lat1 = toRad(a.lat);
+  const lat2 = toRad(b.lat);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
 
 // Map a closure status to an MUI Chip color so the dialog reads at a glance.
 const statusColor = (status) => {
@@ -29,7 +44,7 @@ const statusColor = (status) => {
   }
 };
 
-const SearchBarWithAlerts = () => {
+const SearchBarWithAlerts = ({ focusLocation = null }) => {
   const [roadClosures, setRoadClosures] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedClosure, setSelectedClosure] = useState(null);
@@ -68,6 +83,20 @@ const SearchBarWithAlerts = () => {
     return t > max ? t : max;
   }, 0);
 
+  // Closure nearest to where the user is looking / the selected location.
+  const nearest = useMemo(() => {
+    if (!focusLocation || focusLocation.lat == null || focusLocation.lon == null) {
+      return null;
+    }
+    let best = null;
+    for (const c of roadClosures) {
+      if (c.lat == null || c.lon == null) continue;
+      const d = distanceMiles(focusLocation, { lat: Number(c.lat), lon: Number(c.lon) });
+      if (!best || d < best.distance) best = { closure: c, distance: d };
+    }
+    return best;
+  }, [focusLocation, roadClosures]);
+
   return (
     <Box sx={{ mb: 2 }}>
       {/* Road Closure Alerts Block */}
@@ -84,6 +113,52 @@ const SearchBarWithAlerts = () => {
           Mt. Baldy and Heavenly (California only). Check QuickMap before you travel.
         </Typography>
 
+        {/* Closest closure to the user's selected / viewed location. */}
+        {nearest && (
+          <Box
+            onClick={() => setSelectedClosure(nearest.closure)}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setSelectedClosure(nearest.closure);
+              }
+            }}
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              mb: 1,
+              p: 1,
+              borderRadius: 1,
+              cursor: "pointer",
+              border: "1px solid",
+              borderColor: "primary.main",
+              backgroundColor: "rgba(21, 101, 192, 0.06)",
+              transition: "background-color 0.15s",
+              "&:hover": { backgroundColor: "rgba(21, 101, 192, 0.12)" }
+            }}
+          >
+            <MyLocationIcon color="primary" sx={{ mr: 1 }} />
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography variant="caption" color="primary" sx={{ fontWeight: 600, display: "block" }}>
+                Closest to your location · {nearest.distance.toFixed(1)} mi away
+              </Typography>
+              <Typography variant="body2" sx={{ fontWeight: "bold" }} noWrap>
+                {nearest.closure.location}
+              </Typography>
+            </Box>
+            <Chip
+              label={nearest.closure.status}
+              color={statusColor(nearest.closure.status)}
+              size="small"
+              variant="outlined"
+              sx={{ mr: 1 }}
+            />
+            <ChevronRightIcon fontSize="small" color="action" />
+          </Box>
+        )}
+
         {loading ? (
           <Box display="flex" justifyContent="center" alignItems="center" height={60}>
             <CircularProgress size={24} />
@@ -91,10 +166,9 @@ const SearchBarWithAlerts = () => {
         ) : roadClosures.length === 0 ? (
           <Typography variant="body2" color="text.secondary">No alerts found.</Typography>
         ) : (
-          // Scrollable list: shows ~2 closures at a time, scroll for the rest.
-          // A fixed maxHeight keeps this block from dictating its own height and
-          // stretching the search column next to it.
-          <Box sx={{ maxHeight: 100, overflowY: "auto", pr: 0.5 }}>
+          // Scrollable list: shows ~4 closures at a time, scroll for the rest.
+          // A fixed maxHeight keeps this block from dictating its own height.
+          <Box sx={{ maxHeight: 196, overflowY: "auto", pr: 0.5 }}>
             {roadClosures.map((alert, i) => (
               <Box
                 key={alert.id || i}

@@ -288,7 +288,14 @@ const Home = () => {
 
         {/* ROAD CLOSURES */}
         <Box sx={{ mt: 2.5 }}>
-          <SearchBarWithAlerts />
+          <SearchBarWithAlerts
+            focusLocation={
+              mapCenter
+                || (lockedMountain?.latitude != null
+                  ? { lat: lockedMountain.latitude, lon: lockedMountain.longitude }
+                  : null)
+            }
+          />
         </Box>
 
         {/* BOOKING & CALENDAR */}
