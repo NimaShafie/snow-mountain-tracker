@@ -14,7 +14,7 @@
         "@mui/icons-material": "^7.0.2",
         "@mui/lab": "^7.0.0-beta.11",
         "@mui/material": "^7.0.2",
-        "@mui/system": "^7.0.2",
+        "@mui/system": "^9.6.0",
         "@mui/x-date-pickers": "^8.1.0",
         "axios": "^1.7.9",
         "canvas-confetti": "^1.9.3",
