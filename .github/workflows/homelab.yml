@@ -11,7 +11,7 @@
         - name: Tell the homelab to release this commit
           env:
             TOKEN: ${{ secrets.HOMELAB_DEPLOY_TOKEN }}
-            APP: quizcraft
+            APP: smtracker
           run: |
             curl -fsS --retry 3 -X POST \
               -H "Authorization: Bearer $TOKEN" \
