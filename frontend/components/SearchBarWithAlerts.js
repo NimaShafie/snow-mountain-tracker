@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from "react";
 import {
-  Box, TextField, Button, IconButton, Paper, Typography, CircularProgress,
+  Box, Button, IconButton, Paper, Typography, CircularProgress,
   Dialog, DialogTitle, DialogContent, DialogActions, Chip, Divider, Link
 } from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
-import MyLocationIcon from "@mui/icons-material/MyLocation";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import CloseIcon from "@mui/icons-material/Close";
@@ -31,15 +29,10 @@ const statusColor = (status) => {
   }
 };
 
-const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
-  const [searchQuery, setSearchQuery] = useState("");
+const SearchBarWithAlerts = () => {
   const [roadClosures, setRoadClosures] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedClosure, setSelectedClosure] = useState(null);
-
-  const handleSearch = () => {
-    if (searchQuery.trim()) onSearch(searchQuery);
-  };
 
   useEffect(() => {
     const fetchClosures = async () => {
@@ -76,27 +69,9 @@ const SearchBarWithAlerts = ({ onSearch, onLocate }) => {
   }, 0);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, gap: 2, mb: 2 }}>
-      {/* Search Block */}
-      <Paper elevation={3} sx={{ flex: 1, p: 2, display: "flex", alignItems: "center", gap: 1 }}>
-        <TextField
-          label="🔍 Search by city name"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-          fullWidth
-        />
-        <Button onClick={handleSearch} variant="contained" sx={{ height: 56, whiteSpace: "nowrap", minWidth: { xs: "auto", sm: 64 } }}>
-          <SearchIcon />
-          <Box component="span" sx={{ display: { xs: "none", sm: "inline" }, ml: 0.5 }}>Search</Box>
-        </Button>
-        <IconButton onClick={onLocate} color="primary" sx={{ height: 56 }}>
-          <MyLocationIcon fontSize="large" />
-        </IconButton>
-      </Paper>
-
+    <Box sx={{ mb: 2 }}>
       {/* Road Closure Alerts Block */}
-      <Paper elevation={3} sx={{ flex: 1, p: 2, background: "#fff7f6", position: "relative", minHeight: 112 }}>
+      <Paper elevation={3} sx={{ width: "100%", p: 2, background: "#fff7f6", position: "relative", minHeight: 112 }}>
         <Box display="flex" justifyContent="space-between" alignItems="center" mb={0.5}>
           <Typography variant="subtitle1">🚧 Road Closures</Typography>
           <Typography variant="body2" color="text.secondary">

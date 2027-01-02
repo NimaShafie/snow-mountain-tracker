@@ -88,17 +88,6 @@ const Home = () => {
     }
   };
 
-  const handleLocateMe = () => {
-    if (!navigator.geolocation) return alert("Geolocation not supported.");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setMapCenter({ lat: pos.coords.latitude, lon: pos.coords.longitude });
-        // setMapKey((prev) => prev + 1);
-      },
-      () => alert("Permission denied.")
-    );
-  };
-
   const handleMountainHover = (mtn) => {
     if (!lockedMountain || mtn?.name !== lockedMountain?.name) {
       setHoveredMountain(mtn);
@@ -284,23 +273,7 @@ const Home = () => {
 
           {/* MAP AND FILTER */}
           <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column", width: { xs: "100%", md: "auto" }, minWidth: { xs: 0, md: 700 } }}>
-            <SearchBarWithAlerts
-              onSearch={(query) => {
-                fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}`)
-                  .then(res => res.json())
-                  .then(data => {
-                    if (data.length > 0) {
-                      const { lat, lon } = data[0];
-                      setMapCenter({ lat: parseFloat(lat), lon: parseFloat(lon) });
-                      // setMapKey((prev) => prev + 1);
-                    } else {
-                      alert("Location not found.");
-                    }
-                  })
-                  .catch(err => console.error("Search error:", err));
-              }}
-              onLocate={handleLocateMe}
-            />
+            <SearchBarWithAlerts />
             <Box sx={{ height: { xs: "65dvh", md: "60vh" }, minHeight: 360, borderRadius: 1, boxShadow: 8, position: "relative", display: "flex", flexDirection: "column" }}>
               <MountainFilter filters={filters} setFilters={setFilters} />
               <Box sx={{ flex: 1, minHeight: 0 }}>
